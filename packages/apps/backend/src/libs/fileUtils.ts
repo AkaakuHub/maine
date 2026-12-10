@@ -1,9 +1,6 @@
 import * as path from "node:path";
 import { promises as fs } from "node:fs";
 import * as crypto from "node:crypto";
-import { createAppLogger } from "../common/logger";
-
-const logger = createAppLogger("FileUtils");
 
 /**
  * クロスプラットフォーム対応のファイルパス正規化
@@ -38,18 +35,6 @@ export function isVideoFile(filePath: string): boolean {
 }
 
 /**
- * ディレクトリの存在確認
- */
-export async function directoryExists(dirPath: string): Promise<boolean> {
-	try {
-		const stats = await fs.stat(dirPath);
-		return stats.isDirectory();
-	} catch {
-		return false;
-	}
-}
-
-/**
  * ファイルの存在確認
  */
 async function fileExists(filePath: string): Promise<boolean> {
@@ -66,14 +51,23 @@ async function fileExists(filePath: string): Promise<boolean> {
  */
 function sanitizePath(userPath: string, basePath: string): string | null {
 	const resolvedPath = path.resolve(basePath, userPath);
-	const normalizedBasePath = path.resolve(basePath);
+	return isInsideDirectory(basePath, resolvedPath) ? resolvedPath : null;
+}
 
-	// ベースパス外へのアクセスを防ぐ
-	if (!resolvedPath.startsWith(normalizedBasePath)) {
-		return null;
-	}
+function isInsideDirectory(directory: string, filePath: string): boolean {
+	const relativePath = path.relative(directory, filePath);
+	return (
+		Boolean(relativePath) &&
+		relativePath !== ".." &&
+		!relativePath.startsWith(`..${path.sep}`) &&
+		!path.isAbsolute(relativePath)
+	);
+}
 
-	return resolvedPath;
+export function isInVideoDirectory(filePath: string): boolean {
+	return getVideoDirectories().some((directory) =>
+		isInsideDirectory(directory, filePath),
+	);
 }
 
 /**
@@ -169,139 +163,45 @@ export interface PlaylistData {
  * プレイリスト検出クラス
  */
 export class PlaylistDetector {
-	/**
-	 * VIDEO_DIRECTORYからプレイリストを検出
-	 */
-	async detectPlaylists(videoDirectories: string[]): Promise<PlaylistData[]> {
+	detectPlaylists(
+		videoDirectories: string[],
+		filePaths: string[],
+	): PlaylistData[] {
 		const playlists = new Map<string, PlaylistData>();
-
-		logger.debug(
-			`Detecting playlists in directories: ${videoDirectories.join(", ")}`,
-		);
-
+		const now = new Date();
 		for (const baseDir of videoDirectories) {
-			try {
-				// ディレクトリの存在確認
-				await fs.access(baseDir, fs.constants.R_OK);
-				logger.debug(`Scanning base directory: ${baseDir}`);
-
-				// 直接の子ディレクトリのみをスキャン
-				const immediateSubdirs = await this.getImmediateSubdirectories(baseDir);
-				logger.debug(
-					`Found ${immediateSubdirs.length} immediate subdirectories: ${immediateSubdirs.join(", ")}`,
-				);
-
-				for (const subdir of immediateSubdirs) {
-					const relativePath = path.relative(baseDir, subdir);
-					const playlistName = path.basename(subdir);
-
-					logger.debug(
-						`Checking subdirectory: ${subdir} (relative: ${relativePath}, name: ${playlistName})`,
-					);
-
-					// このディレクトリに動画ファイルが含まれているか確認
-					const hasVideos = await this.hasVideoFiles(subdir);
-					logger.debug(`Has videos in ${playlistName}: ${hasVideos}`);
-
-					if (hasVideos) {
-						const playlistData: PlaylistData = {
-							id: this.generatePlaylistId(relativePath),
-							name: playlistName,
-							path: relativePath,
-							videoCount: 0,
-							totalDuration: 0,
-							createdAt: new Date(),
-							updatedAt: new Date(),
-							isActive: true,
-						};
-						playlists.set(relativePath, playlistData);
-						logger.debug(
-							`Created playlist: ${playlistName} (${playlistData.id}) with path: ${relativePath}`,
-						);
-					}
+			for (const filePath of filePaths) {
+				const relativePath = path.relative(baseDir, filePath);
+				if (
+					path.isAbsolute(relativePath) ||
+					relativePath.startsWith(`..${path.sep}`)
+				) {
+					continue;
 				}
-			} catch (error) {
-				logger.warn(`Failed to scan directory ${baseDir}:`, error);
+
+				const [name, subpath] = relativePath.split(path.sep);
+				if (
+					!subpath ||
+					name.startsWith(".") ||
+					name.startsWith("_") ||
+					playlists.has(name)
+				) {
+					continue;
+				}
+
+				playlists.set(name, {
+					id: this.generatePlaylistId(name),
+					name,
+					path: name,
+					videoCount: 0,
+					totalDuration: 0,
+					createdAt: now,
+					updatedAt: now,
+					isActive: true,
+				});
 			}
 		}
-
-		const result = Array.from(playlists.values());
-		logger.debug(`Total playlists detected: ${result.length}`);
-		for (const p of result) {
-			logger.debug(`  - ${p.name} (${p.path})`);
-		}
-
-		return result;
-	}
-
-	/**
-	 * 直接の子ディレクトリのみを取得
-	 */
-	private async getImmediateSubdirectories(dir: string): Promise<string[]> {
-		try {
-			const entries = await fs.readdir(dir, { withFileTypes: true });
-			return entries
-				.filter((entry) => entry.isDirectory())
-				.map((entry) => path.join(dir, entry.name))
-				.filter((subdir) => !this.isHiddenDirectory(subdir));
-		} catch (error) {
-			logger.warn(`Failed to read directory ${dir}:`, error);
-			return [];
-		}
-	}
-
-	/**
-	 * 動画ファイルの存在確認（再帰的に検索）
-	 */
-	private async hasVideoFiles(dir: string): Promise<boolean> {
-		try {
-			const files = await this.getAllFilesRecursive(dir);
-			return files.some((file) => isVideoFile(file));
-		} catch (error) {
-			logger.warn(`Failed to check video files in ${dir}:`, error);
-			return false;
-		}
-	}
-
-	/**
-	 * ディレクトリ内の全ファイルを再帰的に取得
-	 */
-	private async getAllFilesRecursive(
-		dir: string,
-		maxDepth = 10,
-	): Promise<string[]> {
-		const files: string[] = [];
-
-		try {
-			const entries = await fs.readdir(dir, { withFileTypes: true });
-
-			for (const entry of entries) {
-				const fullPath = path.join(dir, entry.name);
-
-				if (entry.isFile()) {
-					files.push(fullPath);
-				} else if (entry.isDirectory() && maxDepth > 0) {
-					// 再帰的にサブディレクトリをスキャン
-					const subFiles = await this.getAllFilesRecursive(
-						fullPath,
-						maxDepth - 1,
-					);
-					files.push(...subFiles);
-				}
-			}
-		} catch (error) {
-			logger.warn(`Failed to read directory ${dir}:`, error);
-		}
-
-		return files;
-	}
-
-	/**
-	 * 隠しディレクトリかチェック
-	 */
-	private isHiddenDirectory(dirPath: string): boolean {
-		const dirName = path.basename(dirPath);
-		return dirName.startsWith(".") || dirName.startsWith("_");
+		return [...playlists.values()];
 	}
 
 	/**
@@ -322,27 +222,19 @@ export class PlaylistDetector {
 		playlists: PlaylistData[],
 	): PlaylistData | null {
 		for (const baseDir of getVideoDirectories()) {
-			// 両方のパスを正規化して比較
-			const normalizedBaseDir = normalizePath(baseDir);
-			const normalizedFilePath = normalizePath(filePath);
-
-			if (normalizedFilePath.startsWith(normalizedBaseDir)) {
-				const relativePath = path.relative(
-					normalizedBaseDir,
-					normalizedFilePath,
+			const relativePath = path.relative(baseDir, filePath);
+			if (
+				path.isAbsolute(relativePath) ||
+				relativePath.startsWith(`..${path.sep}`)
+			) {
+				continue;
+			}
+			const [firstDirectory, subpath] = relativePath.split(path.sep);
+			if (subpath) {
+				const playlist = playlists.find(
+					(entry) => entry.path === firstDirectory,
 				);
-				// パス区切り文字を統一（WindowsでもPOSIX形式で扱う）
-				const normalizedPath = relativePath.replace(/\\/g, "/");
-				const pathParts = normalizedPath.split("/");
-
-				// 最初の階層のみをプレイリストとして判断
-				if (pathParts.length > 1) {
-					const firstLevelDir = pathParts[0];
-					const playlistPath = firstLevelDir;
-
-					const foundPlaylist = playlists.find((p) => p.path === playlistPath);
-					return foundPlaylist || null;
-				}
+				if (playlist) return playlist;
 			}
 		}
 		return null;

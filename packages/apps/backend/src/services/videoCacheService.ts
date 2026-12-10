@@ -7,7 +7,6 @@ import {
 	normalizePath,
 	isVideoFile,
 	getVideoDirectories,
-	directoryExists,
 	PlaylistDetector,
 	type PlaylistData,
 } from "../libs/fileUtils";
@@ -265,14 +264,6 @@ class VideoCacheService {
 			await this.loadScanSettings();
 			this.progressCalculator.startTotalTimer();
 
-			// 1. プレイリストを検出して同期
-			const videoDirectories = getVideoDirectories();
-			const detectedPlaylists =
-				await this.playlistDetector.detectPlaylists(videoDirectories);
-			await this.syncPlaylists(detectedPlaylists);
-
-			// 2. StreamProcessorをプレイリスト情報で初期化
-			this.initializeStreamProcessorWithPlaylists(detectedPlaylists);
 			return await this.performFullScan(scanId);
 		} catch (error) {
 			sseStore.broadcast({
@@ -305,9 +296,9 @@ class VideoCacheService {
 	 */
 	private async detectFileChanges(allVideoFiles: VideoFile[]): Promise<{
 		changedFiles: VideoFile[];
-		unchangedFiles: VideoFile[];
 		newFiles: VideoFile[];
 		unchangedRecords: ProcessedVideoRecord[];
+		playlistChanges: Set<string>;
 		existingIdByPath: Map<string, string>;
 	}> {
 		// 既存レコードを一括取得（プレイリスト情報も含める）
@@ -340,32 +331,18 @@ class VideoCacheService {
 			existingRecords.map((record) => [record.filePath, record.id]),
 		);
 
-		const existingRecordMap = new Map(
-			existingRecords.map((record) => {
-				// 最初のプレイリスト情報を取得（複数ある場合は最初のものを使用）
-				const firstPlaylist =
-					record.playlists.length > 0 ? record.playlists[0] : null;
-				return [
-					record.filePath,
-					{
-						...record,
-						fileSize: Number(record.fileSize), // BigIntをnumberに変換
-						thumbnailPath: record.thumbnail_path,
-						playlistId: firstPlaylist?.playlist.id,
-						playlistName: firstPlaylist?.playlist.name,
-					} as ProcessedVideoRecord,
-				];
-			}),
+		const existingRecordsByPath = new Map(
+			existingRecords.map((record) => [record.filePath, record]),
 		);
 
 		const changedFiles: VideoFile[] = [];
-		const unchangedFiles: VideoFile[] = [];
 		const newFiles: VideoFile[] = [];
 		const unchangedRecords: ProcessedVideoRecord[] = [];
+		const playlistChanges = new Set<string>();
 
 		// 各ファイルの変更状態をチェック
 		for (const videoFile of allVideoFiles) {
-			const existingRecord = existingRecordMap.get(videoFile.filePath);
+			const existingRecord = existingRecordsByPath.get(videoFile.filePath);
 
 			if (!existingRecord) {
 				// 新規ファイル
@@ -373,36 +350,43 @@ class VideoCacheService {
 				continue;
 			}
 
-			try {
-				// ファイル統計情報を取得
-				const fileStat = await fs.stat(videoFile.filePath);
-
-				// 最終更新時刻とファイルサイズで変更判定
-				const hasChanged =
-					existingRecord.lastModified.getTime() !== fileStat.mtime.getTime() ||
-					existingRecord.fileSize !== fileStat.size;
-
-				if (hasChanged) {
-					changedFiles.push(videoFile);
-				} else {
-					unchangedFiles.push(videoFile);
-					unchangedRecords.push(existingRecord);
-				}
-			} catch (error) {
-				// ファイル情報取得エラーの場合は変更ありとして処理
-				this.logger.warn(
-					`ファイル情報取得エラー ${videoFile.filePath}:`,
-					error,
-				);
+			if (
+				existingRecord.lastModified.getTime() !==
+					videoFile.lastModified.getTime() ||
+				existingRecord.fileSize !== BigInt(videoFile.fileSize)
+			) {
 				changedFiles.push(videoFile);
+			} else {
+				const playlist = this.playlistDetector.assignPlaylist(
+					videoFile.filePath,
+					this.detectedPlaylists,
+				);
+				const previousPlaylistIds = existingRecord.playlists.map(
+					({ playlist }) => playlist.id,
+				);
+				if (
+					playlist
+						? previousPlaylistIds.length !== 1 ||
+							previousPlaylistIds[0] !== playlist.id
+						: previousPlaylistIds.length > 0
+				) {
+					playlistChanges.add(videoFile.filePath);
+				}
+				unchangedRecords.push({
+					...existingRecord,
+					fileSize: videoFile.fileSize,
+					thumbnailPath: existingRecord.thumbnail_path,
+					playlistId: playlist?.id,
+					playlistName: playlist?.name,
+				});
 			}
 		}
 
 		return {
 			changedFiles: [...changedFiles, ...newFiles], // 変更ファイル + 新規ファイル
-			unchangedFiles,
 			newFiles,
 			unchangedRecords,
+			playlistChanges,
 			existingIdByPath,
 		};
 	}
@@ -415,11 +399,16 @@ class VideoCacheService {
 	}> {
 		const videoDirectories = getVideoDirectories();
 
-		// Phase 1: ディレクトリ探索（並列）
 		const allVideoFiles = await this.performDirectoryDiscovery(
 			videoDirectories,
 			scanId,
 		);
+		const playlists = this.playlistDetector.detectPlaylists(
+			videoDirectories,
+			allVideoFiles.map((file) => file.filePath),
+		);
+		await this.syncPlaylists(playlists);
+		this.initializeStreamProcessorWithPlaylists(playlists);
 
 		await this.checkpointManager.saveCheckpoint(
 			scanId,
@@ -432,9 +421,9 @@ class VideoCacheService {
 		// Phase 1.5: ファイル変更検出（差分スキャン）
 		const {
 			changedFiles,
-			unchangedFiles,
 			newFiles,
 			unchangedRecords,
+			playlistChanges,
 			existingIdByPath,
 		} = await this.detectFileChanges(allVideoFiles);
 
@@ -461,20 +450,6 @@ class VideoCacheService {
 			}
 		}
 
-		// Phase 2.2: 未変更ファイルにもプレイリストを割り当て
-		if (unchangedFiles.length > 0) {
-			const playlistUpdatedRecords = await this.updatePlaylistForUnchangedFiles(
-				unchangedFiles,
-				unchangedRecords,
-			);
-			// unchangedRecordsを更新済みのレコードに置き換え
-			unchangedRecords.splice(
-				0,
-				unchangedRecords.length,
-				...playlistUpdatedRecords,
-			);
-		}
-
 		// Phase 2.5: 処理済み + 未変更レコードを統合
 		const allDbRecords = [...processedDbRecords, ...unchangedRecords];
 
@@ -487,14 +462,19 @@ class VideoCacheService {
 		);
 
 		// Phase 3: データベース更新
-		deletedFilesCount = await this.performDatabaseUpdate(allDbRecords, scanId);
+		deletedFilesCount = await this.performDatabaseUpdate(
+			allDbRecords,
+			new Set(processedDbRecords.map((record) => record.filePath)),
+			playlistChanges,
+			scanId,
+		);
 
 		await this.checkpointManager.invalidateCheckpoint();
 
 		// スキップ統計をSSEで送信
 		const unchangedPercentage =
 			allVideoFiles.length > 0
-				? Math.round((unchangedFiles.length / allVideoFiles.length) * 100)
+				? Math.round((unchangedRecords.length / allVideoFiles.length) * 100)
 				: 0;
 
 		sseStore.broadcast({
@@ -504,11 +484,11 @@ class VideoCacheService {
 				totalFiles: allVideoFiles.length,
 				newFiles: newFiles.length,
 				changedFiles: changedFiles.length,
-				unchangedFiles: unchangedFiles.length,
+				unchangedFiles: unchangedRecords.length,
 				deletedFiles: deletedFilesCount,
 				unchangedPercentage,
 			},
-			message: `差分スキャン結果: ${unchangedFiles.length}ファイル（${unchangedPercentage}%）をスキップ`,
+			message: `差分スキャン結果: ${unchangedRecords.length}ファイル（${unchangedPercentage}%）をスキップ`,
 		});
 
 		return {
@@ -533,66 +513,15 @@ class VideoCacheService {
 			message: "スキャン開始 - ディレクトリを探索中...",
 		});
 
-		// 並列ディレクトリスキャン
-		const directoryPromises = videoDirectories.map(async (directory) => {
-			// ガード節: ディレクトリパスの有効性をチェック
-			if (
-				!directory ||
-				typeof directory !== "string" ||
-				directory.trim() === ""
-			) {
-				this.logger.warn(`無効なディレクトリパスをスキップ: ${directory}`);
-				return [];
-			}
-
-			const dirExists = await directoryExists(directory);
-			if (!dirExists) {
-				this.logger.warn(`ディレクトリが存在しないためスキップ: ${directory}`);
-				return [];
-			}
-			try {
-				const result = await this.scanDirectory(directory);
-				return result;
-			} catch (error) {
-				this.logger.warn(`ディレクトリスキャンエラー: ${directory}`, error);
-				return [];
-			}
-		});
-
-		const directoryResults = await Promise.all(directoryPromises);
-		const allVideoFiles: VideoFile[] = directoryResults.flat();
-
-		return allVideoFiles;
-	}
-
-	/**
-	 * 未変更ファイルのプレイリスト割り当てを更新
-	 */
-	private async updatePlaylistForUnchangedFiles(
-		unchangedFiles: VideoFile[],
-		unchangedRecords: ProcessedVideoRecord[],
-	): Promise<ProcessedVideoRecord[]> {
-		const updatedRecords: ProcessedVideoRecord[] = [];
-
-		for (let i = 0; i < unchangedFiles.length; i++) {
-			const videoFile = unchangedFiles[i];
-			const existingRecord = unchangedRecords[i];
-
-			// プレイリストの割り当て
-			const playlist = this.playlistDetector.assignPlaylist(
-				videoFile.filePath,
-				this.detectedPlaylists,
-			);
-
-			// プレイリスト情報のみ更新
-			updatedRecords.push({
-				...existingRecord,
-				playlistId: playlist?.id,
-				playlistName: playlist?.name,
-			});
+		if (videoDirectories.length === 0) {
+			throw new Error("VIDEO_DIRECTORY is empty");
 		}
 
-		return updatedRecords;
+		const videoFiles: VideoFile[] = [];
+		for (const directory of videoDirectories) {
+			await this.scanDirectory(directory, scanId, videoFiles);
+		}
+		return videoFiles;
 	}
 
 	private async performParallelProcessing(
@@ -674,17 +603,13 @@ class VideoCacheService {
 			for (const videoFile of chunk) {
 				await this.checkScanControl(scanId);
 
-				let fileSize: number;
-				let lastModified: Date;
+				let { fileSize, lastModified } = videoFile;
 				let duration: number | null;
 				let extractedMetadata: Awaited<
 					ReturnType<FFprobeMetadataExtractor["extractMetadata"]>
 				> | null = null;
 
 				if (this.scanSettings.scanMode === "lightweight") {
-					const stat = await fs.stat(videoFile.filePath);
-					fileSize = stat.size;
-					lastModified = stat.mtime;
 					duration = null;
 				} else {
 					extractedMetadata = await this.ffprobeExtractor.extractMetadata(
@@ -765,6 +690,8 @@ class VideoCacheService {
 
 	private async performDatabaseUpdate(
 		allDbRecords: ProcessedVideoRecord[],
+		metadataChanges: Set<string>,
+		playlistChanges: Set<string>,
 		scanId: string,
 	): Promise<number> {
 		this.progressCalculator.resetPhaseTimer();
@@ -812,50 +739,49 @@ class VideoCacheService {
 			.map((path) => existingFileToId.get(path))
 			.filter((id): id is string => Boolean(id));
 
-		if (deletedFilePaths.length > 0) {
-			await prisma.videoMetadata.deleteMany({
-				where: {
-					filePath: { in: deletedFilePaths },
-				},
-			});
-		}
-
 		const dbBatchSize = Math.max(1, this.scanSettings.batchSize);
-		const recordChunks = this.chunkRecords(uniqueRecords, dbBatchSize);
+		const recordsToWrite = uniqueRecords.filter(
+			(record) =>
+				metadataChanges.has(record.filePath) ||
+				playlistChanges.has(record.filePath),
+		);
+		const recordChunks = this.chunkRecords(recordsToWrite, dbBatchSize);
 		let processedDbCount = 0;
 
 		for (const chunk of recordChunks) {
 			await prisma.$transaction(
 				async (tx: Prisma.TransactionClient) => {
 					for (const record of chunk) {
-						await tx.videoMetadata.upsert({
-							where: { filePath: record.filePath },
-							update: {
-								filePath: record.filePath,
-								fileName: record.fileName,
-								title: record.title,
-								fileSize: BigInt(record.fileSize),
-								episode: record.episode,
-								year: record.year,
-								duration: record.duration,
-								thumbnail_path: record.thumbnailPath,
-								lastModified: record.lastModified,
-								metadata_extracted_at: record.duration ? new Date() : null,
-							},
-							create: {
-								id: record.id,
-								filePath: record.filePath,
-								fileName: record.fileName,
-								title: record.title,
-								fileSize: BigInt(record.fileSize),
-								episode: record.episode,
-								year: record.year,
-								duration: record.duration,
-								thumbnail_path: record.thumbnailPath,
-								lastModified: record.lastModified,
-								metadata_extracted_at: record.duration ? new Date() : null,
-							},
-						});
+						if (metadataChanges.has(record.filePath)) {
+							await tx.videoMetadata.upsert({
+								where: { filePath: record.filePath },
+								update: {
+									filePath: record.filePath,
+									fileName: record.fileName,
+									title: record.title,
+									fileSize: BigInt(record.fileSize),
+									episode: record.episode,
+									year: record.year,
+									duration: record.duration,
+									thumbnail_path: record.thumbnailPath,
+									lastModified: record.lastModified,
+									metadata_extracted_at: record.duration ? new Date() : null,
+								},
+								create: {
+									id: record.id,
+									filePath: record.filePath,
+									fileName: record.fileName,
+									title: record.title,
+									fileSize: BigInt(record.fileSize),
+									episode: record.episode,
+									year: record.year,
+									duration: record.duration,
+									thumbnail_path: record.thumbnailPath,
+									lastModified: record.lastModified,
+									metadata_extracted_at: record.duration ? new Date() : null,
+								},
+							});
+						}
 
 						if (record.playlistId) {
 							const existingRelation = await tx.videoPlaylist.findFirst({
@@ -894,9 +820,17 @@ class VideoCacheService {
 			this.broadcastDatabaseProgress(
 				scanId,
 				processedDbCount,
-				uniqueRecords.length,
+				recordsToWrite.length,
 				chunk[chunk.length - 1]?.fileName,
 			);
+		}
+
+		if (deletedFilePaths.length > 0) {
+			await prisma.videoMetadata.deleteMany({
+				where: {
+					filePath: { in: deletedFilePaths },
+				},
+			});
 		}
 
 		const activeIds = new Set(uniqueRecords.map((record) => record.id));
@@ -1003,44 +937,30 @@ class VideoCacheService {
 		});
 	}
 
-	private async scanDirectory(directory: string): Promise<VideoFile[]> {
-		// ガード節: ディレクトリパスが有効かチェック
-		if (
-			!directory ||
-			typeof directory !== "string" ||
-			directory.trim() === ""
-		) {
-			throw new Error(
-				"Invalid directory path: directory is undefined or empty",
-			);
-		}
-
-		const videoFiles: VideoFile[] = [];
-		try {
-			const files = await fs.readdir(directory);
-			for (const file of files) {
-				const filePath = path.join(directory, file);
-				// ファイルの統計情報を取得
-				try {
-					const stat = await fs.stat(filePath);
-
-					if (stat.isDirectory()) {
-						// サブディレクトリの場合は再帰的にスキャン
-						const subDirVideos = await this.scanDirectory(filePath);
-						videoFiles.push(...subDirVideos);
-					} else if (isVideoFile(file)) {
-						// 動画ファイルの場合
-						videoFiles.push({
-							filePath: normalizePath(filePath),
-							fileName: file,
-						});
-					}
-				} catch {}
+	private async scanDirectory(
+		directory: string,
+		scanId: string,
+		videoFiles: VideoFile[],
+	): Promise<void> {
+		await this.checkScanControl(scanId);
+		for (const entry of await fs.readdir(directory, { withFileTypes: true })) {
+			const filePath = path.join(directory, entry.name);
+			if (entry.isSymbolicLink()) {
+				throw new Error(`棚卸し対象にリンクがあります: ${filePath}`);
 			}
-		} catch (error) {
-			this.logger.warn(`ディレクトリ読み取りエラー: ${directory}`, error);
+			if (entry.isDirectory()) {
+				await this.scanDirectory(filePath, scanId, videoFiles);
+			} else if (entry.isFile() && isVideoFile(entry.name)) {
+				await this.checkScanControl(scanId);
+				const stat = await fs.stat(filePath);
+				videoFiles.push({
+					filePath: normalizePath(filePath),
+					fileName: entry.name,
+					fileSize: stat.size,
+					lastModified: stat.mtime,
+				});
+			}
 		}
-		return videoFiles;
 	}
 
 	private extractEpisode(fileName: string): number | undefined {

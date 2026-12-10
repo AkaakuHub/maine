@@ -1,6 +1,5 @@
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { stat } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { parseVideoFileName } from "../../utils/videoFileNameParser";
 import type { ScanSettings } from "../../types/scanSettings";
@@ -31,6 +30,8 @@ export interface ProcessedVideoRecord {
 export interface VideoFile {
 	filePath: string;
 	fileName: string;
+	fileSize: number;
+	lastModified: Date;
 }
 
 /**
@@ -101,17 +102,13 @@ export class ScanStreamProcessor {
 					// 制御状態をチェック（一時停止・キャンセル）
 					await self.checkScanControl(scanId);
 
-					let fileSize: number;
-					let lastModified: Date;
+					let { fileSize, lastModified } = videoFile;
 					let duration: number | null;
 					let extractedMetadata: Awaited<
 						ReturnType<FFprobeMetadataExtractor["extractMetadata"]>
 					> | null = null;
 
 					if (self.settings.scanMode === "lightweight") {
-						const fileStat = await stat(videoFile.filePath);
-						fileSize = fileStat.size;
-						lastModified = fileStat.mtime;
 						duration = null;
 					} else {
 						extractedMetadata = await self.ffprobeExtractor.extractMetadata(

@@ -17,6 +17,7 @@ import { PermissionsService } from "../../auth/permissions.service";
 import { CurrentUserId } from "../../auth/decorators/current-user-id.decorator";
 import { AllowCookieAuth } from "../../auth/decorators/allow-cookie-auth.decorator";
 import { createAppLogger } from "../../common/logger";
+import { isInVideoDirectory } from "../../libs/fileUtils";
 
 @ApiTags("video")
 @Controller("video")
@@ -99,7 +100,7 @@ export class VideoController {
 			const result = await this.videosService.getVideoByIdForApi(id);
 			const videoData = result.success ? result.video : null;
 
-			if (!videoData) {
+			if (!videoData || !isInVideoDirectory(videoData.filePath)) {
 				res.status(404).json({
 					error: "Video not found",
 					status: 404,
