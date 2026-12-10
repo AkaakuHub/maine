@@ -1,4 +1,5 @@
 import {
+	Button,
 	EmptyState,
 	SettingsModal,
 	useNetworkStatus,
@@ -13,6 +14,7 @@ import {
 import { WifiOff } from "lucide-react";
 import { useParams, useNavigate, useSearchParams } from "react-router";
 import { useCallback, useState } from "react";
+import { StatusPage } from "../../StatusPage";
 
 export default function PlayPage() {
 	const { id } = useParams<"id">();
@@ -73,31 +75,17 @@ function PlayVideo({ id }: { id: string | undefined }) {
 	// ネットワーク警告の表示
 	if (!isOnline && !isLoading && !videoData) {
 		return (
-			<div className="min-h-screen bg-surface-variant flex items-center justify-center">
-				<div className="max-w-md mx-auto p-8 text-center">
-					<WifiOff className="h-16 w-16 mx-auto text-error mb-4" />
-					<h2 className="text-2xl font-bold text-text mb-4">オフラインです</h2>
-					<p className="text-text-secondary mb-6">
-						この動画はオフラインで利用できません。インターネット接続を確認するか、ダウンロード済みの動画から選択してください。
-					</p>
-					<div className="flex gap-3">
-						<button
-							type="button"
-							onClick={() => navigate("/")}
-							className="flex-1 px-4 py-2 bg-primary text-text rounded-lg hover:bg-primary-hover transition-colors"
-						>
-							ホームに戻る
-						</button>
-						<button
-							type="button"
-							onClick={() => window.location.reload()}
-							className="flex-1 px-4 py-2 bg-surface-elevated text-text rounded-lg hover:bg-surface-elevated transition-colors"
-						>
-							再試行
-						</button>
-					</div>
-				</div>
-			</div>
+			<StatusPage
+				icon={WifiOff}
+				title="オフラインです"
+				actions={
+					<Button type="button" onClick={() => window.location.reload()}>
+						再試行
+					</Button>
+				}
+			>
+				この動画を再生するにはネットワーク接続が必要です。
+			</StatusPage>
 		);
 	}
 
@@ -125,7 +113,7 @@ function PlayVideo({ id }: { id: string | undefined }) {
 	}
 
 	return (
-		<div className="min-h-screen bg-surface-variant">
+		<main className="min-h-dvh bg-surface-variant">
 			{/* レスポンシブレイアウト */}
 			<ResponsiveVideoLayout
 				videoSrc={videoSrc}
@@ -159,6 +147,6 @@ function PlayVideo({ id }: { id: string | undefined }) {
 				isOpen={showSettings}
 				onClose={() => setShowSettings(false)}
 			/>
-		</div>
+		</main>
 	);
 }

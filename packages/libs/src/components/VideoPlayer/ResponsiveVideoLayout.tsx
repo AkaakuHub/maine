@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import HelpModal from "../../components/HelpModal";
 import ModernVideoPlayer from "../../components/ModernVideoPlayer";
 import { cn } from "../../libs/utils";
@@ -53,25 +53,8 @@ export function ResponsiveVideoLayout({
 	const [showHelpModal, setShowHelpModal] = useState(false);
 	const [isDesktopSidebarOpen, setIsDesktopSidebarOpen] = useState(true);
 
-	// Escキーでヘルプモーダルを閉じる
-	useEffect(() => {
-		const handleKeyPress = (e: KeyboardEvent) => {
-			if (e.code === "Escape" && showHelpModal) {
-				e.preventDefault();
-				setShowHelpModal(false);
-			}
-		};
-
-		if (showHelpModal) {
-			document.addEventListener("keydown", handleKeyPress);
-		}
-
-		return () => {
-			document.removeEventListener("keydown", handleKeyPress);
-		};
-	}, [showHelpModal]);
 	return (
-		<div className="relative h-screen">
+		<div className="relative min-h-dvh lg:h-dvh">
 			{/* レスポンシブなメインコンテンツ */}
 			<div className="flex flex-col lg:flex-row lg:h-full min-h-0 overflow-y-scroll lg:overflow-y-auto hidden-scrollbar">
 				{/* 動画プレイヤーセクション - モバイル: full width, デスクトップ: flex-1 */}
@@ -102,11 +85,12 @@ export function ResponsiveVideoLayout({
 				</div>
 
 				{/* コンテンツセクション - モバイル: 縦スタック, デスクトップ: サイドバー */}
-				<div
+				<aside
+					aria-label="動画情報と再生リスト"
 					className={cn(
-						"flex-1 bg-surface-variant overflow-y-auto",
+						"min-w-0 flex-1 overflow-y-auto bg-surface",
 						isDesktopSidebarOpen
-							? "lg:w-96 lg:flex-initial lg:border-l lg:border-border lg:backdrop-blur-sm lg:max-h-full"
+							? "lg:w-96 lg:flex-initial lg:border-l lg:border-border lg:max-h-full"
 							: "lg:hidden",
 					)}
 				>
@@ -119,7 +103,7 @@ export function ResponsiveVideoLayout({
 						onShare={onShare}
 						onToggleDescription={onToggleDescription}
 						onDownload={onDownload}
-						variant="responsive" // 新しいvariantを追加
+						variant="responsive"
 					/>
 
 					{/* プレイリスト */}
@@ -133,7 +117,7 @@ export function ResponsiveVideoLayout({
 							/>
 						</div>
 					)}
-				</div>
+				</aside>
 			</div>
 
 			{/* ヘルプモーダル */}

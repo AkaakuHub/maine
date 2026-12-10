@@ -34,7 +34,12 @@ export function useKeyboardShortcuts({
 }: UseKeyboardShortcutsProps): void {
 	useEffect(() => {
 		const handleKeyPress = (e: KeyboardEvent) => {
-			if (e.target instanceof HTMLInputElement) return;
+			if (
+				e.defaultPrevented ||
+				e.target instanceof HTMLInputElement ||
+				(e.target instanceof Element && e.target.closest("dialog:modal"))
+			)
+				return;
 
 			switch (e.code) {
 				case "Space":

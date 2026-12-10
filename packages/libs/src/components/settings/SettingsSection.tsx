@@ -1,4 +1,5 @@
 import { ChevronDown, ChevronUp } from "lucide-react";
+import { useId } from "react";
 
 interface SettingsSectionProps {
 	icon: React.ComponentType<{ className?: string }>;
@@ -17,16 +18,21 @@ export function SettingsSection({
 	isExpanded,
 	onToggle,
 }: SettingsSectionProps) {
+	const contentId = useId();
 	return (
-		<div className="bg-surface rounded-lg mb-6 overflow-hidden">
+		<div className="rounded-xl border border-border bg-surface">
 			<button
 				type="button"
 				onClick={onToggle}
-				className="w-full flex items-center justify-between p-6 hover:bg-surface-hover transition-colors"
+				aria-expanded={isExpanded}
+				aria-controls={contentId}
+				className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-3 text-left transition-colors hover:bg-surface-hover sm:px-4"
 			>
-				<div className="flex items-center gap-3">
+				<div className="flex flex-wrap items-center gap-2">
 					<Icon className="h-5 w-5 text-primary" />
-					<h2 className="text-xl font-semibold text-text">{title}</h2>
+					<span className="text-sm font-semibold text-text sm:text-base">
+						{title}
+					</span>
 					{badge && (
 						<div className="bg-primary/20 text-primary px-2 py-1 rounded text-xs">
 							{badge}
@@ -40,9 +46,13 @@ export function SettingsSection({
 				)}
 			</button>
 
-			{isExpanded && (
-				<div className="px-6 py-6 border-t border-border">{children}</div>
-			)}
+			<div
+				id={contentId}
+				hidden={!isExpanded}
+				className="border-t border-border p-3 sm:p-4"
+			>
+				{isExpanded && children}
+			</div>
 		</div>
 	);
 }

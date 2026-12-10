@@ -3,7 +3,6 @@ import {
 	ChevronDown,
 	ChevronRight,
 	Folder,
-	Home,
 	Plus,
 	Shield,
 	UserCheck,
@@ -11,8 +10,9 @@ import {
 	Users,
 	X,
 } from "lucide-react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { useEffect, useState } from "react";
+import { AppPage } from "../../AppPage";
 
 interface User {
 	id: string;
@@ -45,7 +45,6 @@ interface DirectoryNode {
 }
 
 function PermissionsManagementContent() {
-	const navigate = useNavigate();
 	const [users, setUsers] = useState<User[]>([]);
 	const [selectedUser, setSelectedUser] = useState<User | null>(null);
 	const [directories, setDirectories] = useState<DirectoryNode[]>([]);
@@ -359,7 +358,7 @@ function PermissionsManagementContent() {
 					}}
 				>
 					{node.children.length > 0 && (
-						<span className="text-muted-foreground">
+						<span className="text-text-muted">
 							{isExpanded ? (
 								<ChevronDown className="w-4 h-4" />
 							) : (
@@ -370,22 +369,18 @@ function PermissionsManagementContent() {
 					<Folder
 						className={cn(
 							"w-4 h-4",
-							hasPermission ? "text-primary" : "text-muted-foreground",
+							hasPermission ? "text-primary" : "text-text-muted",
 						)}
 					/>
 					<span
 						className={cn(
 							"text-sm",
-							hasPermission
-								? "text-foreground font-medium"
-								: "text-muted-foreground",
+							hasPermission ? "text-text font-medium" : "text-text-muted",
 						)}
 					>
 						{node.name}
 					</span>
-					<span className="text-xs text-muted-foreground ml-auto">
-						{node.path}
-					</span>
+					<span className="text-xs text-text-muted ml-auto">{node.path}</span>
 				</button>
 
 				{isExpanded && (
@@ -421,7 +416,7 @@ function PermissionsManagementContent() {
 												e.stopPropagation();
 												removePermission(selectedUser.id, node.path);
 											}}
-											className="ml-2 text-destructive hover:text-destructive/80"
+											className="ml-2 text-error hover:text-error/80"
 										>
 											<X className="w-3 h-3" />
 										</button>
@@ -454,210 +449,167 @@ function PermissionsManagementContent() {
 
 	if (isLoading) {
 		return (
-			<div className="min-h-screen bg-background-secondary flex items-center justify-center">
+			<div className="min-h-screen bg-surface-variant flex items-center justify-center">
 				<div className="text-center">
 					<div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4" />
-					<p className="text-muted-foreground">読み込み中...</p>
+					<p className="text-text-muted">読み込み中...</p>
 				</div>
 			</div>
 		);
 	}
 
 	return (
-		<div className="min-h-screen bg-background-secondary">
-			{/* ヘッダー */}
-			<div className="border-b border-border bg-surface">
-				<div className="container mx-auto px-4 py-6">
-					<div className="flex items-center justify-between">
-						<div className="flex items-center gap-3">
-							<Shield className="h-8 w-8 text-primary" />
-							<div>
-								<h1 className="text-2xl font-bold text-text-primary">
-									権限管理
-								</h1>
-								<p className="text-text-secondary">
-									ユーザーのディレクトリ読み取りアクセス権を管理
-								</p>
-							</div>
-						</div>
+		<AppPage
+			title="権限管理"
+			actions={
+				<Link to="/scan" className="app-link">
+					<Folder className="size-4" aria-hidden="true" />
+					棚卸し
+				</Link>
+			}
+		>
+			{error && (
+				<div
+					role="alert"
+					className="mb-6 p-4 bg-error/10 border border-error/50 text-error rounded-md"
+				>
+					{error}
+					<button
+						type="button"
+						onClick={() => setError(null)}
+						className="ml-2 text-error underline"
+					>
+						閉じる
+					</button>
+				</div>
+			)}
 
-						<div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
-							<button
-								type="button"
-								onClick={() => navigate("/")}
-								className="p-1.5 sm:p-2 text-text-secondary hover:text-text hover:bg-surface-elevated rounded-lg transition-colors"
-								aria-label="ホーム"
-							>
-								<Home className="w-4 h-4 sm:w-5 sm:h-5" />
-							</button>
+			<div className="grid gap-4 lg:grid-cols-3 lg:gap-6">
+				{/* ユーザーリスト */}
+				<div className="min-w-0">
+					<div className="app-panel">
+						<h2 className="text-lg font-semibold text-text mb-4 flex items-center gap-2">
+							<Users className="h-5 w-5" />
+							ユーザー一覧
+						</h2>
 
-							<button
-								type="button"
-								onClick={() => navigate("/scan")}
-								className="p-1.5 sm:p-2 text-text-secondary hover:text-text hover:bg-surface-elevated rounded-lg transition-colors"
-								aria-label="スキャン"
-							>
-								<Folder className="w-4 h-4 sm:w-5 sm:h-5" />
-							</button>
+						<div className="space-y-2">
+							{users.map((user) => (
+								<button
+									type="button"
+									key={user.id}
+									onClick={() => setSelectedUser(user)}
+									aria-pressed={selectedUser?.id === user.id}
+									className={cn(
+										"p-3 rounded-lg border cursor-pointer transition-colors text-left w-full",
+										selectedUser?.id === user.id
+											? "border-primary bg-primary/5"
+											: "border-border hover:bg-surface-elevated",
+									)}
+								>
+									<div className="flex items-center justify-between gap-2">
+										<div>
+											<div className="font-medium text-text">
+												{user.username}
+											</div>
+											<div className="break-all text-sm text-text-secondary">
+												{user.email}
+											</div>
+										</div>
+										<div className="flex items-center gap-2">
+											<span
+												className={cn(
+													"px-2 py-1 text-xs rounded",
+													user.role === "ADMIN"
+														? "bg-primary/10 text-primary"
+														: "bg-surface-elevated text-text-muted",
+												)}
+											>
+												{user.role}
+											</span>
+											{user.isActive ? (
+												<UserCheck className="w-4 h-4 text-success" />
+											) : (
+												<UserX className="w-4 h-4 text-error" />
+											)}
+										</div>
+									</div>
+									<div className="text-xs text-text-muted mt-2">
+										{user._count.permissions}個の読み取り権限
+									</div>
+								</button>
+							))}
 						</div>
 					</div>
 				</div>
-			</div>
 
-			<div className="container mx-auto px-4 py-8">
-				{error && (
-					<div className="mb-6 p-4 bg-destructive/10 border border-destructive text-destructive rounded-md">
-						{error}
-						<button
-							type="button"
-							onClick={() => setError(null)}
-							className="ml-2 text-destructive underline"
-						>
-							閉じる
-						</button>
-					</div>
-				)}
-
-				<div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-					{/* ユーザーリスト */}
-					<div className="lg:col-span-1">
-						<div className="bg-surface rounded-lg border border-border p-6">
-							<h2 className="text-lg font-semibold text-text-primary mb-4 flex items-center gap-2">
-								<Users className="h-5 w-5" />
-								ユーザー一覧
+				{/* 権限設定 */}
+				<div className="min-w-0 lg:col-span-2">
+					{selectedUser ? (
+						<div className="app-panel">
+							<h2 className="text-lg font-semibold text-text mb-4">
+								{selectedUser.username} の読み取り権限
 							</h2>
 
-							<div className="space-y-2">
-								{users.map((user) => (
-									<button
-										type="button"
-										key={user.id}
-										onClick={() => setSelectedUser(user)}
-										className={cn(
-											"p-3 rounded-lg border cursor-pointer transition-colors text-left w-full",
-											selectedUser?.id === user.id
-												? "border-primary bg-primary/5"
-												: "border-border hover:bg-surface-elevated",
-										)}
-									>
-										<div className="flex items-center justify-between">
-											<div>
-												<div className="font-medium text-text-primary">
-													{user.username}
-												</div>
-												<div className="text-sm text-text-secondary">
-													{user.email}
-												</div>
-											</div>
-											<div className="flex items-center gap-2">
-												<span
-													className={cn(
-														"px-2 py-1 text-xs rounded",
-														user.role === "ADMIN"
-															? "bg-primary/10 text-primary"
-															: "bg-muted text-muted-foreground",
-													)}
-												>
-													{user.role}
-												</span>
-												{user.isActive ? (
-													<UserCheck className="w-4 h-4 text-success" />
-												) : (
-													<UserX className="w-4 h-4 text-destructive" />
-												)}
-											</div>
-										</div>
-										<div className="text-xs text-muted-foreground mt-2">
-											{user._count.permissions}個の権限設定
-										</div>
-									</button>
-								))}
-							</div>
-						</div>
-					</div>
-
-					{/* 権限設定 */}
-					<div className="lg:col-span-2">
-						{selectedUser ? (
-							<div className="bg-surface rounded-lg border border-border p-6">
-								<h2 className="text-lg font-semibold text-text-primary mb-4">
-									{selectedUser.username} の権限設定
-								</h2>
-
-								<div className="mb-4">
-									<div className="text-sm text-text-secondary mb-2">
-										チェックを入れて読み取り権限を設定してください
-									</div>
-									<div className="text-xs text-muted-foreground">
-										• 読取権限: ディレクトリ内の動画ファイル一覧表示
-										<br />• 管理者は全てのディレクトリにアクセス可能
-									</div>
-								</div>
-
-								<div className="border border-border rounded-md p-4 max-h-96 overflow-y-auto">
-									{directories.length > 0 ? (
-										directories.map((dir) => renderDirectoryNode(dir))
-									) : (
-										<div className="text-center text-muted-foreground py-8">
-											<Folder className="w-12 h-12 mx-auto mb-2 opacity-50" />
-											<p>ディレクトリ情報がありません</p>
-										</div>
-									)}
-								</div>
-
-								{/* 既存権限のリスト */}
-								{selectedUser.permissions.length > 0 && (
-									<div className="mt-6">
-										<h3 className="font-medium text-text-primary mb-3">
-											現在の権限
-										</h3>
-										<div className="space-y-2">
-											{selectedUser.permissions.map((permission) => (
-												<div
-													key={permission.id}
-													className="flex items-center justify-between p-3 bg-surface-elevated rounded-md"
-												>
-													<div>
-														<div className="font-medium text-text-primary">
-															{permission.directoryPath}
-														</div>
-														<div className="text-sm text-text-secondary">
-															{permission.canRead ? "読取可能" : "権限なし"}
-														</div>
-													</div>
-													<button
-														type="button"
-														onClick={() =>
-															removePermission(
-																selectedUser.id,
-																permission.directoryPath,
-															)
-														}
-														className="text-destructive hover:text-destructive/80 p-1"
-													>
-														<X className="w-4 h-4" />
-													</button>
-												</div>
-											))}
-										</div>
+							<div className="border border-border rounded-md p-4 max-h-96 overflow-y-auto">
+								{directories.length > 0 ? (
+									directories.map((dir) => renderDirectoryNode(dir))
+								) : (
+									<div className="text-center text-text-muted py-8">
+										<Folder className="w-12 h-12 mx-auto mb-2 opacity-50" />
+										<p>ディレクトリ情報がありません</p>
 									</div>
 								)}
 							</div>
-						) : (
-							<div className="bg-surface rounded-lg border border-border p-6">
-								<div className="text-center text-muted-foreground py-12">
-									<Users className="w-12 h-12 mx-auto mb-4 opacity-50" />
-									<p className="text-lg">ユーザーを選択してください</p>
-									<p className="text-sm">
-										左側のユーザーリストから権限を設定したいユーザーを選択します
-									</p>
+
+							{/* 既存権限のリスト */}
+							{selectedUser.permissions.length > 0 && (
+								<div className="mt-6">
+									<h3 className="font-medium text-text mb-3">現在の権限</h3>
+									<div className="space-y-2">
+										{selectedUser.permissions.map((permission) => (
+											<div
+												key={permission.id}
+												className="flex items-center justify-between p-3 bg-surface-elevated rounded-md"
+											>
+												<div>
+													<div className="break-all font-medium text-text">
+														{permission.directoryPath}
+													</div>
+													<div className="text-sm text-text-secondary">
+														{permission.canRead ? "読取可能" : "権限なし"}
+													</div>
+												</div>
+												<button
+													type="button"
+													onClick={() =>
+														removePermission(
+															selectedUser.id,
+															permission.directoryPath,
+														)
+													}
+													aria-label={`${permission.directoryPath}の権限を削除`}
+													className="shrink-0 rounded-lg p-2 text-error hover:bg-error/10"
+												>
+													<X className="w-4 h-4" />
+												</button>
+											</div>
+										))}
+									</div>
 								</div>
+							)}
+						</div>
+					) : (
+						<div className="app-panel">
+							<div className="text-center text-text-muted py-12">
+								<Users className="w-12 h-12 mx-auto mb-4 opacity-50" />
+								<p className="text-lg">ユーザーを選択してください</p>
 							</div>
-						)}
-					</div>
+						</div>
+					)}
 				</div>
 			</div>
-		</div>
+		</AppPage>
 	);
 }
 

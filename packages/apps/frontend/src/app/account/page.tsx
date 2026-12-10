@@ -1,12 +1,13 @@
 import {
 	AccountAPI,
 	AuthGuard,
+	Button,
+	Input,
 	type AccountProfile,
 	useAuthStore,
 } from "@maine/libs";
 import {
 	AlertTriangle,
-	ArrowLeft,
 	CheckCircle2,
 	Eye,
 	EyeOff,
@@ -18,8 +19,10 @@ import {
 	Shield,
 	UserRound,
 } from "lucide-react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { AppPage } from "../AppPage";
+import { StatusPage } from "../StatusPage";
 
 const formatDateTime = (value?: string | null) => {
 	if (!value) return "-";
@@ -34,7 +37,6 @@ const formatDateTime = (value?: string | null) => {
 };
 
 function AccountContent() {
-	const navigate = useNavigate();
 	const { user, logout, setUser } = useAuthStore();
 	const [profile, setProfile] = useState<AccountProfile | null>(null);
 	const [isLoadingProfile, setIsLoadingProfile] = useState(true);
@@ -214,371 +216,339 @@ function AccountContent() {
 
 	if (isLoadingProfile) {
 		return (
-			<div className="min-h-screen bg-surface-variant flex items-center justify-center">
-				<div className="flex flex-col items-center gap-3 text-text-secondary">
-					<Loader2 className="w-6 h-6 animate-spin" />
-					<span>プロフィールを読み込み中...</span>
+			<main className="app-center">
+				<div
+					role="status"
+					className="flex items-center gap-2 text-text-secondary"
+				>
+					<Loader2 className="size-5 animate-spin" aria-hidden="true" />
+					プロフィールを読み込み中...
 				</div>
-			</div>
+			</main>
 		);
 	}
 
 	if (initialError) {
 		return (
-			<div className="min-h-screen bg-surface-variant flex items-center justify-center px-4">
-				<div className="max-w-md w-full bg-surface border border-border rounded-xl p-6 text-center">
-					<AlertTriangle className="w-10 h-10 text-error mx-auto mb-4" />
-					<p className="text-text font-medium mb-4">{initialError}</p>
-					<button
-						type="button"
-						onClick={() => loadProfile()}
-						className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-primary text-text-inverse hover:bg-primary-hover transition-colors"
-					>
-						<RefreshCcw className="w-4 h-4" /> 再試行
-					</button>
-				</div>
-			</div>
+			<StatusPage
+				icon={AlertTriangle}
+				title="プロフィールを取得できませんでした"
+				actions={
+					<Button type="button" onClick={() => void loadProfile()}>
+						再試行
+					</Button>
+				}
+			>
+				{initialError}
+			</StatusPage>
 		);
 	}
 
 	return (
-		<div className="min-h-screen bg-surface-variant py-10">
-			<div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-				<div className="flex items-center justify-between">
-					<button
-						type="button"
-						onClick={() => navigate("/")}
-						className="inline-flex items-center gap-2 text-text-secondary hover:text-text transition-colors"
-					>
-						<ArrowLeft className="w-4 h-4" />
-						ホームへ戻る
-					</button>
-					<button
-						type="button"
-						onClick={() => loadProfile()}
-						className="inline-flex items-center gap-2 text-text-secondary hover:text-text"
-						aria-label="最新の情報に更新"
-					>
-						<RefreshCcw className="w-4 h-4" />
-						再読み込み
-					</button>
-				</div>
+		<AppPage
+			title="マイページ"
+			actions={
+				<button
+					type="button"
+					onClick={() => void loadProfile()}
+					className="app-link"
+				>
+					<RefreshCcw className="size-4" aria-hidden="true" />
+					再読み込み
+				</button>
+			}
+		>
+			<div className="grid items-start gap-4 lg:grid-cols-3 lg:gap-6">
+				<section className="app-panel space-y-5">
+					<div className="flex items-center gap-3">
+						<div className="p-3 rounded-xl bg-primary/10 text-primary">
+							<UserRound className="w-6 h-6" />
+						</div>
+						<div>
+							<p className="text-lg font-semibold text-text">
+								{profile?.username ?? user?.username}
+							</p>
+						</div>
+					</div>
 
-				<div className="space-y-2">
-					<h1 className="text-2xl font-semibold text-text">マイページ</h1>
-					<p className="text-text-secondary">
-						アカウント情報の確認とメールアドレス・パスワードの変更ができます。
-					</p>
-				</div>
+					<dl className="divide-y divide-border">
+						{accountMeta.map((item) => (
+							<div key={item.label} className="space-y-1 py-2.5">
+								<dt className="text-xs text-text-secondary uppercase tracking-wide">
+									{item.label}
+								</dt>
+								<dd className="break-all text-sm font-medium text-text">
+									{item.value}
+								</dd>
+							</div>
+						))}
+					</dl>
 
-				<div className="grid gap-6 lg:grid-cols-3">
-					<section className="lg:col-span-1 bg-surface border border-border rounded-2xl p-5 space-y-5 shadow-sm">
+					<div className="pt-4 border-t border-border space-y-3">
+						{user?.role === "ADMIN" && (
+							<Link
+								to="/admin/permissions"
+								className="app-link w-full border border-border"
+							>
+								<Shield className="size-4" aria-hidden="true" />
+								権限管理
+							</Link>
+						)}
+						<Button
+							type="button"
+							variant="danger"
+							onClick={() => void logout()}
+							className="w-full gap-2"
+						>
+							<LogOut className="size-4" aria-hidden="true" />
+							ログアウト
+						</Button>
+					</div>
+				</section>
+
+				<section className="lg:col-span-2 space-y-6">
+					<form onSubmit={handleProfileSubmit} className="app-panel space-y-5">
 						<div className="flex items-center gap-3">
 							<div className="p-3 rounded-xl bg-primary/10 text-primary">
-								<UserRound className="w-6 h-6" />
+								<Mail className="w-5 h-5" />
 							</div>
 							<div>
-								<p className="text-sm text-text-secondary">
-									ログイン中のユーザー
-								</p>
-								<p className="text-lg font-semibold text-text">
-									{profile?.username ?? user?.username}
-								</p>
+								<h2 className="text-lg font-semibold text-text">
+									プロフィール設定
+								</h2>
 							</div>
 						</div>
 
-						<dl className="space-y-3">
-							{accountMeta.map((item) => (
-								<div key={item.label}>
-									<dt className="text-xs text-text-secondary uppercase tracking-wide">
-										{item.label}
-									</dt>
-									<dd className="text-sm text-text font-medium">
-										{item.value}
-									</dd>
-								</div>
-							))}
-						</dl>
-
-						<div className="pt-4 border-t border-border space-y-3">
-							<button
-								type="button"
-								onClick={() => navigate("/admin/permissions")}
-								disabled={user?.role !== "ADMIN"}
-								className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-border text-sm text-text hover:bg-surface-elevated disabled:opacity-50"
-							>
-								<Shield className="w-4 h-4" />
-								権限管理へ
-							</button>
-							<button
-								type="button"
-								onClick={() => logout()}
-								className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-error text-text-inverse hover:bg-error-hover text-sm"
-							>
-								<LogOut className="w-4 h-4" />
-								ログアウト
-							</button>
-						</div>
-					</section>
-
-					<section className="lg:col-span-2 space-y-6">
-						<form
-							onSubmit={handleProfileSubmit}
-							className="bg-surface border border-border rounded-2xl p-6 shadow-sm space-y-5"
-						>
-							<div className="flex items-center gap-3">
-								<div className="p-3 rounded-xl bg-primary/10 text-primary">
-									<Mail className="w-5 h-5" />
-								</div>
-								<div>
-									<h2 className="text-lg font-semibold text-text">
-										プロフィール設定
-									</h2>
-									<p className="text-sm text-text-secondary">
-										ユーザー名とメールアドレスを更新します。
-									</p>
-								</div>
+						<div className="space-y-4">
+							<div>
+								<label
+									htmlFor="account-username"
+									className="block text-sm font-medium text-text mb-1"
+								>
+									ユーザー名
+								</label>
+								<Input
+									id="account-username"
+									type="text"
+									value={profileForm.username}
+									onChange={(event) =>
+										handleProfileChange("username", event.target.value)
+									}
+									className="min-h-11 focus-visible:border-border-focus focus-visible:ring-1 focus-visible:ring-border-focus"
+									required
+									minLength={3}
+									maxLength={32}
+								/>
 							</div>
+							<div>
+								<label
+									htmlFor="account-email"
+									className="block text-sm font-medium text-text mb-1"
+								>
+									メールアドレス
+								</label>
+								<Input
+									id="account-email"
+									type="email"
+									value={profileForm.email}
+									onChange={(event) =>
+										handleProfileChange("email", event.target.value)
+									}
+									className="min-h-11 focus-visible:border-border-focus focus-visible:ring-1 focus-visible:ring-border-focus"
+									title="有効なメールアドレスを入力してください"
+									autoComplete="email"
+								/>
+							</div>
+						</div>
 
-							<div className="space-y-4">
-								<div>
-									<label
-										htmlFor="account-username"
-										className="block text-sm font-medium text-text mb-1"
-									>
-										ユーザー名
-									</label>
-									<input
-										id="account-username"
-										type="text"
-										value={profileForm.username}
+						{profileError && (
+							<div
+								role="alert"
+								className="flex items-center gap-2 text-error text-sm bg-error/10 border border-error rounded-lg px-3 py-2"
+							>
+								<AlertTriangle className="w-4 h-4" />
+								<span>{profileError}</span>
+							</div>
+						)}
+						{profileSuccess && (
+							<div
+								role="status"
+								className="flex items-center gap-2 text-success text-sm bg-success-bg/40 border border-success rounded-lg px-3 py-2"
+							>
+								<CheckCircle2 className="w-4 h-4" />
+								<span>{profileSuccess}</span>
+							</div>
+						)}
+
+						<div className="flex justify-end">
+							<Button type="submit" loading={profileSaving}>
+								変更を保存
+							</Button>
+						</div>
+					</form>
+
+					<form onSubmit={handlePasswordSubmit} className="app-panel space-y-5">
+						<div className="flex items-center gap-3">
+							<div className="p-3 rounded-xl bg-primary/10 text-primary">
+								<KeyRound className="w-5 h-5" />
+							</div>
+							<div>
+								<h2 className="text-lg font-semibold text-text">
+									パスワード変更
+								</h2>
+							</div>
+						</div>
+
+						<div className="grid gap-4 md:grid-cols-2">
+							<div className="md:col-span-2">
+								<label
+									htmlFor="current-password"
+									className="block text-sm font-medium text-text mb-1"
+								>
+									現在のパスワード
+								</label>
+								<div className="relative">
+									<Input
+										id="current-password"
+										type={passwordVisibility.current ? "text" : "password"}
+										value={passwordForm.currentPassword}
 										onChange={(event) =>
-											handleProfileChange("username", event.target.value)
+											handlePasswordChange(
+												"currentPassword",
+												event.target.value,
+											)
 										}
-										className="w-full px-3 py-2 rounded-lg border border-border bg-surface-elevated text-text focus:outline-none focus:ring-2 focus:ring-primary"
+										className="min-h-11 pr-10 focus-visible:border-border-focus focus-visible:ring-1 focus-visible:ring-border-focus"
 										required
-										minLength={3}
-										maxLength={32}
+										autoComplete="current-password"
 									/>
-								</div>
-								<div>
-									<label
-										htmlFor="account-email"
-										className="block text-sm font-medium text-text mb-1"
-									>
-										メールアドレス
-									</label>
-									<input
-										id="account-email"
-										type="email"
-										value={profileForm.email}
-										onChange={(event) =>
-											handleProfileChange("email", event.target.value)
+									<button
+										type="button"
+										onClick={() => togglePasswordVisibility("current")}
+										className="absolute inset-y-0 right-2 flex items-center text-text-secondary hover:text-text"
+										aria-label={
+											passwordVisibility.current
+												? "現在のパスワードを非表示"
+												: "現在のパスワードを表示"
 										}
-										className="w-full px-3 py-2 rounded-lg border border-border bg-surface-elevated text-text focus:outline-none focus:ring-2 focus:ring-primary"
-										title="有効なメールアドレスを入力してください"
-										autoComplete="email"
+									>
+										{passwordVisibility.current ? (
+											<EyeOff className="h-4 w-4" />
+										) : (
+											<Eye className="h-4 w-4" />
+										)}
+									</button>
+								</div>
+							</div>
+							<div>
+								<label
+									htmlFor="new-password"
+									className="block text-sm font-medium text-text mb-1"
+								>
+									新しいパスワード
+								</label>
+								<div className="relative">
+									<Input
+										id="new-password"
+										type={passwordVisibility.new ? "text" : "password"}
+										value={passwordForm.newPassword}
+										onChange={(event) =>
+											handlePasswordChange("newPassword", event.target.value)
+										}
+										className="min-h-11 pr-10 focus-visible:border-border-focus focus-visible:ring-1 focus-visible:ring-border-focus"
+										required
+										minLength={8}
+										autoComplete="new-password"
 									/>
+									<button
+										type="button"
+										onClick={() => togglePasswordVisibility("new")}
+										className="absolute inset-y-0 right-2 flex items-center text-text-secondary hover:text-text"
+										aria-label={
+											passwordVisibility.new
+												? "新しいパスワードを非表示"
+												: "新しいパスワードを表示"
+										}
+									>
+										{passwordVisibility.new ? (
+											<EyeOff className="h-4 w-4" />
+										) : (
+											<Eye className="h-4 w-4" />
+										)}
+									</button>
 								</div>
 							</div>
-
-							{profileError && (
-								<div className="flex items-center gap-2 text-error text-sm bg-error/10 border border-error rounded-lg px-3 py-2">
-									<AlertTriangle className="w-4 h-4" />
-									<span>{profileError}</span>
-								</div>
-							)}
-							{profileSuccess && (
-								<div className="flex items-center gap-2 text-success text-sm bg-success-bg/40 border border-success rounded-lg px-3 py-2">
-									<CheckCircle2 className="w-4 h-4" />
-									<span>{profileSuccess}</span>
-								</div>
-							)}
-
-							<div className="flex justify-end">
-								<button
-									type="submit"
-									disabled={profileSaving}
-									className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-primary text-text-inverse font-medium hover:bg-primary-hover disabled:opacity-50"
+							<div>
+								<label
+									htmlFor="new-password-confirm"
+									className="block text-sm font-medium text-text mb-1"
 								>
-									{profileSaving && (
-										<Loader2 className="w-4 h-4 animate-spin" />
-									)}
-									変更を保存
-								</button>
-							</div>
-						</form>
-
-						<form
-							onSubmit={handlePasswordSubmit}
-							className="bg-surface border border-border rounded-2xl p-6 shadow-sm space-y-5"
-						>
-							<div className="flex items-center gap-3">
-								<div className="p-3 rounded-xl bg-primary/10 text-primary">
-									<KeyRound className="w-5 h-5" />
-								</div>
-								<div>
-									<h2 className="text-lg font-semibold text-text">
-										パスワード変更
-									</h2>
-									<p className="text-sm text-text-secondary">
-										現在のパスワードを入力し、新しいパスワードを設定してください。
-									</p>
-								</div>
-							</div>
-
-							<div className="grid gap-4 md:grid-cols-2">
-								<div className="md:col-span-2">
-									<label
-										htmlFor="current-password"
-										className="block text-sm font-medium text-text mb-1"
+									新しいパスワード（確認）
+								</label>
+								<div className="relative">
+									<Input
+										id="new-password-confirm"
+										type={passwordVisibility.confirm ? "text" : "password"}
+										value={passwordForm.confirmPassword}
+										onChange={(event) =>
+											handlePasswordChange(
+												"confirmPassword",
+												event.target.value,
+											)
+										}
+										className="min-h-11 pr-10 focus-visible:border-border-focus focus-visible:ring-1 focus-visible:ring-border-focus"
+										required
+										minLength={8}
+										autoComplete="new-password"
+									/>
+									<button
+										type="button"
+										onClick={() => togglePasswordVisibility("confirm")}
+										className="absolute inset-y-0 right-2 flex items-center text-text-secondary hover:text-text"
+										aria-label={
+											passwordVisibility.confirm
+												? "確認用パスワードを非表示"
+												: "確認用パスワードを表示"
+										}
 									>
-										現在のパスワード
-									</label>
-									<div className="relative">
-										<input
-											id="current-password"
-											type={passwordVisibility.current ? "text" : "password"}
-											value={passwordForm.currentPassword}
-											onChange={(event) =>
-												handlePasswordChange(
-													"currentPassword",
-													event.target.value,
-												)
-											}
-											className="w-full px-3 py-2 pr-10 rounded-lg border border-border bg-surface-elevated text-text focus:outline-none focus:ring-2 focus:ring-primary"
-											required
-											autoComplete="current-password"
-										/>
-										<button
-											type="button"
-											onClick={() => togglePasswordVisibility("current")}
-											className="absolute inset-y-0 right-2 flex items-center text-text-secondary hover:text-text"
-											aria-label={
-												passwordVisibility.current
-													? "現在のパスワードを非表示"
-													: "現在のパスワードを表示"
-											}
-										>
-											{passwordVisibility.current ? (
-												<EyeOff className="h-4 w-4" />
-											) : (
-												<Eye className="h-4 w-4" />
-											)}
-										</button>
-									</div>
-								</div>
-								<div>
-									<label
-										htmlFor="new-password"
-										className="block text-sm font-medium text-text mb-1"
-									>
-										新しいパスワード
-									</label>
-									<div className="relative">
-										<input
-											id="new-password"
-											type={passwordVisibility.new ? "text" : "password"}
-											value={passwordForm.newPassword}
-											onChange={(event) =>
-												handlePasswordChange("newPassword", event.target.value)
-											}
-											className="w-full px-3 py-2 pr-10 rounded-lg border border-border bg-surface-elevated text-text focus:outline-none focus:ring-2 focus:ring-primary"
-											required
-											minLength={8}
-											autoComplete="new-password"
-										/>
-										<button
-											type="button"
-											onClick={() => togglePasswordVisibility("new")}
-											className="absolute inset-y-0 right-2 flex items-center text-text-secondary hover:text-text"
-											aria-label={
-												passwordVisibility.new
-													? "新しいパスワードを非表示"
-													: "新しいパスワードを表示"
-											}
-										>
-											{passwordVisibility.new ? (
-												<EyeOff className="h-4 w-4" />
-											) : (
-												<Eye className="h-4 w-4" />
-											)}
-										</button>
-									</div>
-								</div>
-								<div>
-									<label
-										htmlFor="new-password-confirm"
-										className="block text-sm font-medium text-text mb-1"
-									>
-										新しいパスワード（確認）
-									</label>
-									<div className="relative">
-										<input
-											id="new-password-confirm"
-											type={passwordVisibility.confirm ? "text" : "password"}
-											value={passwordForm.confirmPassword}
-											onChange={(event) =>
-												handlePasswordChange(
-													"confirmPassword",
-													event.target.value,
-												)
-											}
-											className="w-full px-3 py-2 pr-10 rounded-lg border border-border bg-surface-elevated text-text focus:outline-none focus:ring-2 focus:ring-primary"
-											required
-											minLength={8}
-											autoComplete="new-password"
-										/>
-										<button
-											type="button"
-											onClick={() => togglePasswordVisibility("confirm")}
-											className="absolute inset-y-0 right-2 flex items-center text-text-secondary hover:text-text"
-											aria-label={
-												passwordVisibility.confirm
-													? "確認用パスワードを非表示"
-													: "確認用パスワードを表示"
-											}
-										>
-											{passwordVisibility.confirm ? (
-												<EyeOff className="h-4 w-4" />
-											) : (
-												<Eye className="h-4 w-4" />
-											)}
-										</button>
-									</div>
+										{passwordVisibility.confirm ? (
+											<EyeOff className="h-4 w-4" />
+										) : (
+											<Eye className="h-4 w-4" />
+										)}
+									</button>
 								</div>
 							</div>
+						</div>
 
-							{passwordError && (
-								<div className="flex items-center gap-2 text-error text-sm bg-error/10 border border-error rounded-lg px-3 py-2">
-									<AlertTriangle className="w-4 h-4" />
-									<span>{passwordError}</span>
-								</div>
-							)}
-							{passwordSuccess && (
-								<div className="flex items-center gap-2 text-success text-sm bg-success-bg/40 border border-success rounded-lg px-3 py-2">
-									<CheckCircle2 className="w-4 h-4" />
-									<span>{passwordSuccess}</span>
-								</div>
-							)}
-
-							<div className="flex justify-end">
-								<button
-									type="submit"
-									disabled={passwordSaving}
-									className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-primary text-text-inverse font-medium hover:bg-primary-hover disabled:opacity-50"
-								>
-									{passwordSaving && (
-										<Loader2 className="w-4 h-4 animate-spin" />
-									)}
-									パスワードを更新
-								</button>
+						{passwordError && (
+							<div
+								role="alert"
+								className="flex items-center gap-2 text-error text-sm bg-error/10 border border-error rounded-lg px-3 py-2"
+							>
+								<AlertTriangle className="w-4 h-4" />
+								<span>{passwordError}</span>
 							</div>
-						</form>
-					</section>
-				</div>
+						)}
+						{passwordSuccess && (
+							<div
+								role="status"
+								className="flex items-center gap-2 text-success text-sm bg-success-bg/40 border border-success rounded-lg px-3 py-2"
+							>
+								<CheckCircle2 className="w-4 h-4" />
+								<span>{passwordSuccess}</span>
+							</div>
+						)}
+
+						<div className="flex justify-end">
+							<Button type="submit" loading={passwordSaving}>
+								パスワードを更新
+							</Button>
+						</div>
+					</form>
+				</section>
 			</div>
-		</div>
+		</AppPage>
 	);
 }
 

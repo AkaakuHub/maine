@@ -1,5 +1,12 @@
-import { AuthAPI, AuthGuard, useAuthStore } from "@maine/libs";
-import { Eye, EyeOff } from "lucide-react";
+import {
+	AuthAPI,
+	AuthGuard,
+	Brand,
+	Button,
+	Input,
+	useAuthStore,
+} from "@maine/libs";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { useNavigate } from "react-router";
 import { useEffect, useState } from "react";
 
@@ -88,185 +95,144 @@ function LoginContent() {
 		setShowPassword((prev) => !prev);
 	};
 
-	// ローディング中
 	if (isLoadingCheck) {
 		return (
-			<div className="min-h-screen bg-surface-variant flex items-center justify-center p-4">
-				<div className="w-full max-w-md">
-					<div className="bg-surface rounded-lg shadow-lg border border-border p-8">
-						<div className="text-center">
-							<div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4" />
-							<p className="text-muted-foreground">読み込み中...</p>
-						</div>
-					</div>
+			<main className="app-center">
+				<div
+					role="status"
+					className="flex items-center gap-2 text-text-secondary"
+				>
+					<Loader2 className="size-5 animate-spin" aria-hidden="true" />
+					読み込み中...
 				</div>
-			</div>
+			</main>
 		);
 	}
 
 	return (
-		<div className="min-h-screen bg-surface-variant flex items-center justify-center p-4">
-			<div className="w-full max-w-md">
-				<div className="bg-surface rounded-lg shadow-lg border border-border p-8">
-					{/* ヘッダー */}
-					<div className="text-center mb-8">
-						<h1 className="text-3xl font-bold text-foreground mb-2">Maine</h1>
-						<p className="text-muted-foreground">
-							動画ストリーミングプラットフォーム
-						</p>
-						{isFirstUser && (
-							<div className="mt-4 p-3 bg-primary/10 border border-primary/20 rounded-md">
-								<p className="text-sm text-primary font-medium">
-									初回アクセスのため、管理者アカウントを作成します
-								</p>
-							</div>
-						)}
+		<main className="app-center">
+			<section className="app-panel w-full max-w-md space-y-6 sm:p-8">
+				<header className="space-y-4">
+					<Brand />
+					<h1 className="text-2xl font-bold tracking-tight text-text">
+						{isLogin
+							? "ログイン"
+							: isFirstUser
+								? "管理者アカウントの作成"
+								: "アカウントの作成"}
+					</h1>
+				</header>
+
+				{/* フォーム */}
+				<form onSubmit={handleSubmit} className="space-y-6">
+					{/* ユーザー名 */}
+					<div>
+						<label
+							htmlFor="username"
+							className="block text-sm font-medium text-text mb-2"
+						>
+							ユーザー名
+						</label>
+						<Input
+							id="username"
+							name="username"
+							type="text"
+							required
+							value={formData.username}
+							onChange={handleChange}
+							className="min-h-11 focus-visible:border-border-focus focus-visible:ring-1 focus-visible:ring-border-focus"
+							autoComplete="username"
+						/>
 					</div>
 
-					{/* フォーム */}
-					<form onSubmit={handleSubmit} className="space-y-6">
-						{/* ユーザー名 */}
+					{/* メールアドレス（一般ユーザー登録時のみ） */}
+					{!isLogin && !isFirstUser && (
 						<div>
 							<label
-								htmlFor="username"
-								className="block text-sm font-medium text-foreground mb-2"
+								htmlFor="email"
+								className="block text-sm font-medium text-text mb-2"
 							>
-								ユーザー名
+								メールアドレス
 							</label>
-							<input
-								id="username"
-								name="username"
-								type="text"
+							<Input
+								id="email"
+								name="email"
+								type="email"
 								required
-								value={formData.username}
+								value={formData.email}
 								onChange={handleChange}
-								className="w-full px-3 py-2 border border-border rounded-md bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
-								placeholder="ユーザー名を入力"
+								className="min-h-11 focus-visible:border-border-focus focus-visible:ring-1 focus-visible:ring-border-focus"
+								autoComplete="email"
 							/>
 						</div>
+					)}
 
-						{/* メールアドレス（一般ユーザー登録時のみ） */}
-						{!isLogin && !isFirstUser && (
-							<div>
-								<label
-									htmlFor="email"
-									className="block text-sm font-medium text-foreground mb-2"
-								>
-									メールアドレス
-								</label>
-								<input
-									id="email"
-									name="email"
-									type="email"
-									required
-									value={formData.email}
-									onChange={handleChange}
-									className="w-full px-3 py-2 border border-border rounded-md bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
-									placeholder="メールアドレスを入力"
-								/>
-							</div>
-						)}
-
-						{/* パスワード */}
-						<div>
-							<label
-								htmlFor="password"
-								className="block text-sm font-medium text-foreground mb-2"
-							>
-								パスワード
-							</label>
-							<div className="relative">
-								<input
-									id="password"
-									name="password"
-									type={showPassword ? "text" : "password"}
-									required
-									value={formData.password}
-									onChange={handleChange}
-									className="w-full px-3 py-2 border border-border rounded-md bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent pr-10"
-									placeholder="パスワードを入力"
-									minLength={6}
-								/>
-								<button
-									type="button"
-									onClick={togglePasswordVisibility}
-									className="absolute inset-y-0 right-2 flex items-center text-muted-foreground hover:text-foreground"
-									aria-label={
-										showPassword ? "パスワードを非表示" : "パスワードを表示"
-									}
-								>
-									{showPassword ? (
-										<EyeOff className="h-4 w-4" />
-									) : (
-										<Eye className="h-4 w-4" />
-									)}
-								</button>
-							</div>
-						</div>
-
-						{/* エラーメッセージ */}
-						{error && (
-							<div className="bg-destructive/10 border border-destructive text-destructive px-4 py-3 rounded-md space-y-1">
-								{error.split("\n").map((line) => (
-									<p key={`login-error-${line}`}>{line}</p>
-								))}
-							</div>
-						)}
-
-						{/* 送信ボタン */}
-						<button
-							type="submit"
-							disabled={isLoading}
-							className="w-full bg-primary text-primary-foreground py-2 px-4 rounded-md hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+					{/* パスワード */}
+					<div>
+						<label
+							htmlFor="password"
+							className="block text-sm font-medium text-text mb-2"
 						>
-							{isLoading
-								? "処理中..."
-								: isLogin
-									? "ログイン"
-									: isFirstUser
-										? "管理者として登録"
-										: "登録"}
-						</button>
-					</form>
+							パスワード
+						</label>
+						<div className="relative">
+							<Input
+								id="password"
+								name="password"
+								type={showPassword ? "text" : "password"}
+								required
+								value={formData.password}
+								onChange={handleChange}
+								className="min-h-11 focus-visible:border-border-focus focus-visible:ring-1 focus-visible:ring-border-focus pr-10"
+								autoComplete={isLogin ? "current-password" : "new-password"}
+								minLength={6}
+							/>
+							<button
+								type="button"
+								onClick={togglePasswordVisibility}
+								className="absolute inset-y-0 right-2 flex items-center text-text-secondary hover:text-text"
+								aria-label={
+									showPassword ? "パスワードを非表示" : "パスワードを表示"
+								}
+							>
+								{showPassword ? (
+									<EyeOff className="h-4 w-4" />
+								) : (
+									<Eye className="h-4 w-4" />
+								)}
+							</button>
+						</div>
+					</div>
 
-					{/* モード切替（初回アクセス以外で表示） */}
-					{!isFirstUser && (
-						<div className="mt-6 text-center">
-							<p className="text-sm text-muted-foreground">
-								{isLogin
-									? "アカウントをお持ちでないですか？"
-									: "既にアカウントをお持ちですか？"}
-								<button
-									type="button"
-									onClick={toggleMode}
-									className="ml-1 text-primary hover:underline focus:outline-none"
-								>
-									{isLogin ? "登録する" : "ログイン"}
-								</button>
-							</p>
+					{/* エラーメッセージ */}
+					{error && (
+						<div
+							role="alert"
+							className="bg-error/10 border border-error/50 text-error px-4 py-3 rounded-md space-y-1"
+						>
+							{error.split("\n").map((line) => (
+								<p key={`login-error-${line}`}>{line}</p>
+							))}
 						</div>
 					)}
 
-					{/* 初回アクセス時の説明 */}
-					{isFirstUser && (
-						<div className="mt-6 p-4 bg-muted rounded-md">
-							<p className="text-xs text-muted-foreground mb-2">
-								<strong>管理者アカウント作成:</strong>
-							</p>
-							<ul className="text-xs text-muted-foreground space-y-1">
-								<li>
-									•
-									入力したユーザー名とパスワードで管理者アカウントが作成されます
-								</li>
-								<li>• メールアドレスは自動的に生成されます</li>
-								<li>• 全てのディレクトリへのアクセス権が付与されます</li>
-								<li>• 以降のユーザー登録は一般ユーザーとして扱われます</li>
-							</ul>
-						</div>
-					)}
-				</div>
-			</div>
-		</div>
+					<Button type="submit" loading={isLoading} className="w-full min-h-11">
+						{isLogin ? "ログイン" : isFirstUser ? "管理者として登録" : "登録"}
+					</Button>
+				</form>
+
+				{!isFirstUser && (
+					<Button
+						type="button"
+						variant="ghost"
+						onClick={toggleMode}
+						className="w-full min-h-10"
+					>
+						{isLogin ? "アカウントを作成" : "ログインへ戻る"}
+					</Button>
+				)}
+			</section>
+		</main>
 	);
 }
 
