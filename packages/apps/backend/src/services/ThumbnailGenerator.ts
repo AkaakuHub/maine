@@ -58,13 +58,10 @@ export class ThumbnailGenerator {
 
 			// 既にサムネイルが存在する場合、ビデオファイルとの更新時刻を比較
 			if (existsSync(thumbnailPath)) {
-				const [thumbnailStat, videoStat] = await Promise.all([
-					stat(thumbnailPath),
-					stat(videoFilePath),
-				]);
+				const thumbnailStat = await stat(thumbnailPath);
 
 				// サムネイルがビデオファイルより新しい場合はスキップ
-				if (thumbnailStat.mtime >= videoStat.mtime) {
+				if (thumbnailStat.mtime >= existingMetadata.lastModified) {
 					return {
 						success: true,
 						thumbnailPath,
@@ -103,7 +100,7 @@ export class ThumbnailGenerator {
 					"-i",
 					videoFilePath,
 					"-vf",
-					`thumbnail=${width}`,
+					`scale=${width}:-2`,
 					"-frames:v",
 					"1",
 					"-f",

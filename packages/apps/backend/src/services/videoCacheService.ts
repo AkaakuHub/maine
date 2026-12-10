@@ -603,7 +603,7 @@ class VideoCacheService {
 			for (const videoFile of chunk) {
 				await this.checkScanControl(scanId);
 
-				let { fileSize, lastModified } = videoFile;
+				const { fileSize, lastModified } = videoFile;
 				let duration: number | null;
 				let extractedMetadata: Awaited<
 					ReturnType<FFprobeMetadataExtractor["extractMetadata"]>
@@ -612,11 +612,8 @@ class VideoCacheService {
 				if (this.scanSettings.scanMode === "lightweight") {
 					duration = null;
 				} else {
-					extractedMetadata = await this.ffprobeExtractor.extractMetadata(
-						videoFile.filePath,
-					);
-					fileSize = extractedMetadata.fileSize;
-					lastModified = extractedMetadata.lastModified;
+					extractedMetadata =
+						await this.ffprobeExtractor.extractMetadata(videoFile);
 					duration = extractedMetadata.duration;
 				}
 				const parsedInfo = parseVideoFileName(videoFile.fileName);

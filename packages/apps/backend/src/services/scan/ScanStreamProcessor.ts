@@ -101,7 +101,7 @@ export class ScanStreamProcessor {
 					// 制御状態をチェック（一時停止・キャンセル）
 					await this.checkScanControl(scanId);
 
-					let { fileSize, lastModified } = videoFile;
+					const { fileSize, lastModified } = videoFile;
 					let duration: number | null;
 					let extractedMetadata: Awaited<
 						ReturnType<FFprobeMetadataExtractor["extractMetadata"]>
@@ -110,11 +110,8 @@ export class ScanStreamProcessor {
 					if (this.settings.scanMode === "lightweight") {
 						duration = null;
 					} else {
-						extractedMetadata = await this.ffprobeExtractor.extractMetadata(
-							videoFile.filePath,
-						);
-						fileSize = extractedMetadata.fileSize;
-						lastModified = extractedMetadata.lastModified;
+						extractedMetadata =
+							await this.ffprobeExtractor.extractMetadata(videoFile);
 						duration = extractedMetadata.duration;
 					}
 					const recordId =

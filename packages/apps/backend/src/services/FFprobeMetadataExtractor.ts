@@ -1,6 +1,4 @@
 import { execFile } from "node:child_process";
-import { stat } from "node:fs/promises";
-import { basename } from "node:path";
 import { promisify } from "node:util";
 import { createAppLogger } from "../common/logger";
 
@@ -16,7 +14,6 @@ export interface VideoMetadata {
 }
 
 interface FFProbeFormat {
-	size?: string;
 	duration?: string;
 }
 
@@ -29,88 +26,12 @@ interface FFProbeOutput {
  * 計画書で定義された最適コマンドを使用
  */
 export class FFprobeMetadataExtractor {
-	/**
-	 * 単一ビデオファイルのメタデータを抽出
-	 */
-	async extractMetadata(filePath: string): Promise<VideoMetadata> {
-		try {
-			// 並列でファイル統計とffprobeを実行
-			const [fileStat, ffprobeResult] = await Promise.all([
-				stat(filePath),
-				this.extractFFprobeMetadata(filePath),
-			]);
-
-			const fileName = basename(filePath);
-
-			return {
-				filePath,
-				fileName,
-				fileSize: fileStat.size,
-				duration: ffprobeResult.duration,
-				lastModified: fileStat.mtime,
-			};
-		} catch (error) {
-			logger.warn(`FFprobe metadata extraction failed for: ${filePath}`, error);
-			try {
-				const fileStat = await stat(filePath);
-				const fileName = basename(filePath);
-
-				return {
-					filePath,
-					fileName,
-					fileSize: fileStat.size,
-					duration: null,
-					lastModified: fileStat.mtime,
-				};
-			} catch (statError) {
-				logger.error(`File stat failed for: ${filePath}`, statError);
-				throw statError;
-			}
-		}
+	async extractMetadata(
+		file: Omit<VideoMetadata, "duration">,
+	): Promise<VideoMetadata> {
+		const { duration } = await this.extractFFprobeMetadata(file.filePath);
+		return { ...file, duration };
 	}
-
-	/**
-	 * 複数ファイルのメタデータを並列抽出
-	 */
-	async extractBatchMetadata(
-		filePaths: string[],
-		concurrency = 4,
-	): Promise<VideoMetadata[]> {
-		const results: VideoMetadata[] = [];
-		const errors: Array<{ filePath: string; error: unknown }> = [];
-
-		// 並列処理でconcurrency数ずつ処理
-		for (let i = 0; i < filePaths.length; i += concurrency) {
-			const batch = filePaths.slice(i, i + concurrency);
-
-			const batchPromises = batch.map(async (filePath) => {
-				try {
-					return await this.extractMetadata(filePath);
-				} catch (error) {
-					errors.push({ filePath, error });
-					return null;
-				}
-			});
-
-			const batchResults = await Promise.all(batchPromises);
-
-			// null以外の結果を追加
-			for (const result of batchResults) {
-				if (result !== null) {
-					results.push(result);
-				}
-			}
-		}
-
-		if (errors.length > 0) {
-			logger.warn(
-				`FFprobe batch extraction had ${errors.length} errors out of ${filePaths.length} files`,
-			);
-		}
-
-		return results;
-	}
-
 	/**
 	 * FFprobeコマンドを実行してメタデータを取得
 	 * 計画書で定義された最適コマンドを使用
@@ -151,20 +72,6 @@ export class FFprobeMetadataExtractor {
 		} catch (error) {
 			logger.warn(`FFprobe command failed for: ${filePath}`, error);
 			return { duration: null };
-		}
-	}
-
-	/**
-	 * FFprobeが利用可能かチェック
-	 */
-	static async isFFprobeAvailable(): Promise<boolean> {
-		try {
-			await execFileAsync(process.env.FFPROBE_PATH ?? "ffprobe", ["-version"], {
-				windowsHide: true,
-			});
-			return true;
-		} catch {
-			return false;
 		}
 	}
 }
