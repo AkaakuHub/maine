@@ -24,14 +24,11 @@ interface VideoContentProps {
 	videos: VideoFileData[];
 	videosLoading: boolean;
 	searchQuery: string;
-	hasContent: boolean;
 	pagination: PaginationData;
 	hasNextPage: boolean;
 	isFetchingNextPage: boolean;
-	onShowStreamingWarning: (video: VideoFileData) => void;
 	onLoadNextPage: () => Promise<void>;
 	onPlay?: (id: string) => void;
-	onRetry?: () => void;
 }
 
 const resolveGridColumns = (screenWidth: number): number => {
@@ -62,11 +59,9 @@ export function VideoContent({
 	videos,
 	videosLoading,
 	searchQuery,
-	hasContent,
 	pagination,
 	hasNextPage,
 	isFetchingNextPage,
-	onShowStreamingWarning,
 	onLoadNextPage,
 	onPlay,
 }: VideoContentProps) {
@@ -94,7 +89,7 @@ export function VideoContent({
 		[videos, gridColumns],
 	);
 
-	if (videosLoading && !hasContent) {
+	if (videosLoading && videos.length === 0) {
 		return <LoadingState type="initial" message="検索中..." />;
 	}
 
@@ -116,12 +111,6 @@ export function VideoContent({
 
 	const handleEndReached = () => {
 		if (hasNextPage && !isFetchingNextPage) {
-			void onLoadNextPage();
-		}
-	};
-
-	const handleAtBottomStateChange = (isAtBottom: boolean) => {
-		if (isAtBottom && hasNextPage && !isFetchingNextPage) {
 			void onLoadNextPage();
 		}
 	};
@@ -158,7 +147,6 @@ export function VideoContent({
 					useWindowScroll
 					data={gridRows}
 					endReached={handleEndReached}
-					atBottomStateChange={handleAtBottomStateChange}
 					increaseViewportBy={INFINITE_SCROLL.GRID_OVERSCAN}
 					components={{ Footer }}
 					itemContent={(rowIndex, rowVideos) => (
@@ -169,14 +157,8 @@ export function VideoContent({
 									gridTemplateColumns: `repeat(${Math.max(1, gridColumns)}, minmax(0, 1fr))`,
 								}}
 							>
-								{rowVideos.map((video, columnIndex) => (
-									<VideoCard
-										key={video.id}
-										video={video}
-										priority={rowIndex === 0 && columnIndex < 6}
-										onShowStreamingWarning={onShowStreamingWarning}
-										onPlay={onPlay}
-									/>
+								{rowVideos.map((video) => (
+									<VideoCard key={video.id} video={video} onPlay={onPlay} />
 								))}
 							</div>
 						</div>
@@ -192,17 +174,12 @@ export function VideoContent({
 				useWindowScroll
 				data={videos}
 				endReached={handleEndReached}
-				atBottomStateChange={handleAtBottomStateChange}
 				increaseViewportBy={INFINITE_SCROLL.LIST_OVERSCAN}
 				components={{ Footer }}
 				itemContent={(index, video) => (
 					<div className="container mx-auto px-6">
 						<div className={cn(index === 0 ? "pt-6" : "", "pb-3")}>
-							<VideoListItem
-								video={video}
-								onShowStreamingWarning={onShowStreamingWarning}
-								onPlay={onPlay}
-							/>
+							<VideoListItem video={video} onPlay={onPlay} />
 						</div>
 					</div>
 				)}

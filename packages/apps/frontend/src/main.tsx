@@ -1,9 +1,5 @@
 import "./app/globals.css";
-import {
-	LoadingState,
-	NavigationRefreshProvider,
-	ThemeProvider,
-} from "@maine/libs";
+import { LoadingState, ThemeProvider } from "@maine/libs";
 import { createRoot } from "react-dom/client";
 import {
 	createBrowserRouter,
@@ -16,10 +12,8 @@ import HomePage from "./app/page";
 function Layout() {
 	return (
 		<ThemeProvider>
-			<NavigationRefreshProvider>
-				<Outlet />
-				<ScrollRestoration />
-			</NavigationRefreshProvider>
+			<Outlet />
+			<ScrollRestoration />
 		</ThemeProvider>
 	);
 }

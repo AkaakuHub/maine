@@ -19,6 +19,7 @@ export interface VideoFileData {
 	duration?: number;
 	thumbnailPath?: string;
 	fileSize: number;
+	watchProgress?: number;
 	episode?: number;
 	season?: string;
 	genre?: string;

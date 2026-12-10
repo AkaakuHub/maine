@@ -2,27 +2,21 @@ import {
 	AuthGuard,
 	EmptyState,
 	HeaderSection,
-	LoadingState,
-	PAGINATION,
 	SearchSection,
 	SettingsModal,
 	TabNavigation,
 	VideoContent,
 	useAppStateStore,
-	useContinueWatchingVideos,
-	useNavigationRefresh,
-	useVideoActions,
 	useVideos,
-	useWarningDialog,
 } from "@maine/libs";
 import { useNavigate, useSearchParams } from "react-router";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 const HomeContent = () => {
 	const navigate = useNavigate();
 	const [searchParams] = useSearchParams();
-	const isInitialized = useRef(false);
-	const { shouldRefreshVideos, consumeRefresh } = useNavigationRefresh();
+
+	const [isInitialized, setIsInitialized] = useState(false);
 
 	// グローバル状態管理 (Zustand)
 	const {
@@ -59,15 +53,15 @@ const HomeContent = () => {
 
 	// URL初期化: ページロード時にURLから状態を復元
 	useEffect(() => {
-		if (!isInitialized.current && searchParams) {
+		if (!isInitialized) {
 			initializeFromURL(searchParams);
-			isInitialized.current = true;
+			setIsInitialized(true);
 		}
-	}, [searchParams, initializeFromURL]);
+	}, [isInitialized, searchParams, initializeFromURL]);
 
 	// URL更新: 状態変更時にURLを更新（初期化後のみ）
 	useEffect(() => {
-		if (isInitialized.current) {
+		if (isInitialized) {
 			const params = getSearchParams();
 			const query = params.toString();
 			const currentQuery = searchParams.toString() || "";
@@ -85,6 +79,11 @@ const HomeContent = () => {
 			}
 		}
 	}, [
+		isInitialized,
+		activeTab,
+		searchQuery,
+		sortBy,
+		sortOrder,
 		getSearchParams,
 		navigate,
 		searchParams,
@@ -122,85 +121,23 @@ const HomeContent = () => {
 		[activeTab, handleTabChange],
 	);
 
-	// 警告ダイアログの状態管理
-	const { handleShowStreamingWarning } = useWarningDialog();
-
-	// 動画データのフック（オンライン時のみ）
-	// URL初期化が完了してからデータ取得を開始
+	const search = new URLSearchParams({
+		search: searchQuery,
+		sortBy,
+		sortOrder,
+	});
+	const requestPath =
+		activeTab === "streaming" ? `/videos?${search}` : "/videos/continue";
 	const {
 		videos,
-		loading: videosLoading,
-		error: videosError,
+		loading,
+		error,
 		pagination,
-		refetch: refetchVideos,
+		refetch,
 		hasNextPage,
-		loadNextPage: loadNextVideosPage,
-		isFetchingNextPage: isFetchingNextVideosPage,
-	} = useVideos({
-		filters: {
-			search: searchQuery,
-		},
-		sorting: {
-			sortBy,
-			sortOrder,
-		},
-		pagination: {
-			page: PAGINATION.DEFAULT_PAGE,
-			limit: PAGINATION.DEFAULT_LIMIT,
-		},
-		enabled: isInitialized.current, // URL初期化完了後に有効化
-	});
-
-	const {
-		videos: continueVideos,
-		loading: continueLoading,
-		error: continueError,
-		pagination: continuePagination,
-		refetch: refetchContinue,
-		hasNextPage: continueHasNextPage,
-		loadNextPage: loadNextContinuePage,
-		isFetchingNextPage: isFetchingNextContinuePage,
-	} = useContinueWatchingVideos({
-		page: PAGINATION.DEFAULT_PAGE,
-		limit: PAGINATION.DEFAULT_LIMIT,
-		enabled: isInitialized.current,
-	});
-
-	// 動画ページから戻ってきた際に進捗情報を更新するためのリフレッシュ処理
-	useEffect(() => {
-		if (shouldRefreshVideos) {
-			refetchVideos();
-			refetchContinue();
-			consumeRefresh();
-		}
-	}, [shouldRefreshVideos, refetchVideos, refetchContinue, consumeRefresh]);
-
-	// エラーハンドリングとコンテンツ状態
-	const { handleRetry, hasContent } = useVideoActions({
-		refetchVideos,
-		videos,
-		searchQuery,
-	});
-
-	if (videosLoading && !hasContent) {
-		return (
-			<div className="min-h-screen bg-surface-variant">
-				<LoadingState type="initial" message="検索中..." />
-			</div>
-		);
-	}
-
-	if (videosError) {
-		return (
-			<div className="min-h-screen bg-surface-variant">
-				<div className="container mx-auto px-4 py-8">
-					<EmptyState type="loading-error" />
-				</div>
-			</div>
-		);
-	}
-
-	const continueHasContent = continueVideos.length > 0;
+		loadNextPage,
+		isFetchingNextPage,
+	} = useVideos(isInitialized ? requestPath : null);
 
 	return (
 		<main className="min-h-screen bg-surface-variant">
@@ -228,7 +165,7 @@ const HomeContent = () => {
 							onClearSearch={handleClearSearch}
 							onSortByChange={setSortBy}
 							onSortOrderToggle={toggleSortOrder}
-							videosLoading={videosLoading}
+							videosLoading={loading}
 							videos={videos}
 							pagination={pagination}
 						/>
@@ -236,67 +173,30 @@ const HomeContent = () => {
 				</div>
 			</div>
 
-			{/* コンテンツエリア */}
-			{activeTab === "streaming" ? (
+			{error ? (
+				<div className="container mx-auto px-6 py-6">
+					<EmptyState
+						type="loading-error"
+						errorMessage={error}
+						onRetry={refetch}
+					/>
+				</div>
+			) : activeTab === "continue" && videos.length === 0 && !loading ? (
+				<div className="container mx-auto px-6 py-6">
+					<EmptyState type="continue-empty" />
+				</div>
+			) : (
 				<VideoContent
 					viewMode={viewMode}
 					videos={videos}
-					videosLoading={videosLoading}
-					searchQuery={searchQuery}
-					hasContent={hasContent}
+					videosLoading={loading}
+					searchQuery={activeTab === "streaming" ? searchQuery : ""}
 					pagination={pagination}
 					hasNextPage={hasNextPage}
-					isFetchingNextPage={isFetchingNextVideosPage}
-					onShowStreamingWarning={handleShowStreamingWarning}
-					onLoadNextPage={loadNextVideosPage}
-					onRetry={handleRetry}
+					isFetchingNextPage={isFetchingNextPage}
+					onLoadNextPage={loadNextPage}
 					onPlay={handlePlayVideo}
 				/>
-			) : (
-				<>
-					<div className="bg-surface border-b border-border">
-						<div className="container mx-auto px-6 py-6">
-							<div className="bg-surface-elevated rounded-lg p-5 border border-border/60">
-								<h2 className="text-xl font-semibold text-text mb-1">
-									続きから視聴
-								</h2>
-								<p className="text-text-secondary text-sm">
-									視聴途中の動画を最新の視聴順に表示します。
-								</p>
-							</div>
-						</div>
-					</div>
-
-					{continueError ? (
-						<div className="container mx-auto px-6 py-6">
-							<EmptyState
-								type="loading-error"
-								errorMessage={continueError}
-								onRetry={() => {
-									void refetchContinue();
-								}}
-							/>
-						</div>
-					) : continueVideos.length === 0 && !continueLoading ? (
-						<div className="container mx-auto px-6 py-6">
-							<EmptyState type="continue-empty" />
-						</div>
-					) : (
-						<VideoContent
-							viewMode={viewMode}
-							videos={continueVideos}
-							videosLoading={continueLoading}
-							searchQuery=""
-							hasContent={continueHasContent}
-							pagination={continuePagination}
-							hasNextPage={continueHasNextPage}
-							isFetchingNextPage={isFetchingNextContinuePage}
-							onShowStreamingWarning={handleShowStreamingWarning}
-							onLoadNextPage={loadNextContinuePage}
-							onPlay={handlePlayVideo}
-						/>
-					)}
-				</>
 			)}
 
 			{/* 設定モーダル */}

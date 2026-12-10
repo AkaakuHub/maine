@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigationRefresh } from "../contexts/NavigationRefreshContext";
 import type { VideoFileData } from "../type";
 import type { VideoInfoType } from "../types/VideoInfo";
 import { createApiUrl } from "../utils/api";
@@ -18,8 +17,6 @@ export function useVideoPlayer({
 	onGoBack?: () => void;
 	onGoHome?: () => void;
 } = {}) {
-	const { triggerVideoRefresh } = useNavigationRefresh();
-
 	const [videoData, setVideoData] = useState<VideoFileData | null>(null);
 	const [description, setDescription] = useState<string>();
 	const [initialTime, setInitialTime] = useState(0);
@@ -139,12 +136,10 @@ export function useVideoPlayer({
 	);
 
 	const handleGoBack = () => {
-		triggerVideoRefresh();
 		onGoBack?.();
 	};
 
 	const handleGoHome = () => {
-		triggerVideoRefresh();
 		onGoHome?.();
 	};
 

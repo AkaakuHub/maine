@@ -1,59 +1,24 @@
 "use client";
 
 import { Calendar, Clock, HardDrive, Play, Radio } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { cn, formatFileSize } from "../../libs/utils";
 import type { VideoFileData } from "../../type";
 import { createApiUrl } from "../../utils/api";
 import { parseVideoFileName } from "../../utils/videoFileNameParser";
-import { AuthAPI } from "../../api/auth";
 
 interface VideoListItemProps {
 	video: VideoFileData;
-	onShowStreamingWarning?: (video: VideoFileData) => void;
 	onPlay?: (id: string) => void;
 }
 
 export const VideoListItem = ({ video, onPlay }: VideoListItemProps) => {
-	const [watchProgress, setWatchProgress] = useState<number>(0);
-	const [isLoadingProgress, setIsLoadingProgress] = useState<boolean>(false);
+	const watchProgress = video.watchProgress ?? 0;
 
 	// ファイル名から番組情報をパース
 	const parsedInfo = useMemo(() => {
 		const fileName = video.filePath.split(/[/\\]/).pop() || video.filePath;
 		return parseVideoFileName(fileName);
-	}, [video.filePath]);
-
-	// 進捗情報を取得
-	useEffect(() => {
-		const fetchProgress = async () => {
-			if (!video.filePath) return;
-
-			try {
-				setIsLoadingProgress(true);
-				const response = await fetch(
-					createApiUrl(
-						`/progress?filePath=${encodeURIComponent(video.filePath)}`,
-					),
-					{
-						headers: AuthAPI.getAuthHeaders(),
-					},
-				);
-
-				if (response.ok) {
-					const result = await response.json();
-					if (result.success && result.data?.watchProgress !== undefined) {
-						setWatchProgress(result.data.watchProgress);
-					}
-				}
-			} catch (error) {
-				console.warn("Failed to fetch progress for video list item:", error);
-			} finally {
-				setIsLoadingProgress(false);
-			}
-		};
-
-		fetchProgress();
 	}, [video.filePath]);
 
 	// 再生ボタンのクリック処理
@@ -170,10 +135,7 @@ export const VideoListItem = ({ video, onPlay }: VideoListItemProps) => {
 							<div className="mt-3">
 								<div className="w-full h-1 bg-surface-elevated rounded-full overflow-hidden">
 									<div
-										className={cn(
-											"h-full bg-primary transition-all duration-300",
-											isLoadingProgress && "opacity-50",
-										)}
+										className="h-full bg-primary transition-all duration-300"
 										style={{
 											width: `${Math.min(100, Math.max(0, watchProgress))}%`,
 										}}

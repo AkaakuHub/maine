@@ -4,6 +4,7 @@
 
 // ページネーション関連
 export const PAGINATION = {
+	REQUEST_TIMEOUT_MS: 30_000,
 	DEFAULT_PAGE: 1,
 	DEFAULT_LIMIT: 20, // パフォーマンス向上のため20に削減
 	MAX_LIMIT: 100,
