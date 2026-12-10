@@ -1,35 +1,20 @@
 {
 	"extends": "../../../tsconfig.base.json",
 	"compilerOptions": {
-		"target": "es2017",
-		"lib": ["dom", "dom.iterable", "es6"],
-		"allowJs": true,
-		"skipLibCheck": true,
-		"strict": true,
+		"lib": ["dom", "dom.iterable", "es2023"],
 		"noEmit": true,
 		"esModuleInterop": true,
 		"module": "esnext",
 		"moduleResolution": "bundler",
 		"resolveJsonModule": true,
 		"isolatedModules": true,
-		"jsx": "preserve",
-		"incremental": true,
-		"plugins": [
-			{
-				"name": "next"
-			}
-		],
+		"jsx": "react-jsx",
+		"types": ["node", "vite-plus/client"],
 		"paths": {
 			"@/*": ["./src/*"],
 			"@maine/libs": ["../../libs/src/index"]
 		}
 	},
-	"include": [
-		"next-env.d.ts",
-		"**/*.ts",
-		"**/*.tsx",
-		".next/types/**/*.ts",
-		"../../libs/src/components/auth/auth-guard.tsx"
-	],
+	"include": ["src", "vite.config.ts"],
 	"exclude": ["node_modules"]
 }

@@ -1,31 +1,17 @@
 {
-	"ignore": [
-		"**/*.d.ts",
-		"**/fixtures",
-		"**/prisma/generated/**",
-		"**/node_modules/**",
-		"**/frontend/public/**",
-		"**/webpack.config.js",
-		"**/dist/**",
-		"**/.next/**",
-		"knip.json",
-		"packages/apps/vr-cpp/**",
-		"packages/apps/vr-unity/**"
-	],
+	"ignore": ["**/*.d.ts"],
 	"workspaces": {
 		"packages/apps/backend": {
 			"entry": ["src/main.ts", "scripts/migrate-password.ts"],
 			"project": ["src/**/*.ts*"]
 		},
 		"packages/apps/frontend": {
-			"entry": ["src/app/globals.css"],
+			"entry": ["index.html", "src/main.tsx", "src/app/globals.css"],
 			"project": ["src/**/*.ts*"]
 		},
 		"packages/libs": {
 			"project": ["src/**/*.ts*"]
 		}
 	},
-	"ignoreDependencies": ["ts-loader", "webpack"],
-	"ignoreBinaries": ["powershell"],
 	"includeEntryExports": true
 }

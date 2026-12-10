@@ -1,8 +1,6 @@
 # Maine - My-Video-Storage
 
-動画をどこでも。
-
-- フロントエンド(React/NextJS)
+- フロントエンド(React/Vite+、Cloudflare Workers Static Assets)
 - バックエンド(NestJS)
 - 共通ライブラリ群(TypeScript)
 

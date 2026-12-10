@@ -1,5 +1,3 @@
-"use client";
-
 import {
 	AccountAPI,
 	AuthGuard,
@@ -20,8 +18,8 @@ import {
 	Shield,
 	UserRound,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 const formatDateTime = (value?: string | null) => {
 	if (!value) return "-";
@@ -36,7 +34,7 @@ const formatDateTime = (value?: string | null) => {
 };
 
 function AccountContent() {
-	const router = useRouter();
+	const navigate = useNavigate();
 	const { user, logout, setUser } = useAuthStore();
 	const [profile, setProfile] = useState<AccountProfile | null>(null);
 	const [isLoadingProfile, setIsLoadingProfile] = useState(true);
@@ -249,7 +247,7 @@ function AccountContent() {
 				<div className="flex items-center justify-between">
 					<button
 						type="button"
-						onClick={() => router.push("/")}
+						onClick={() => navigate("/")}
 						className="inline-flex items-center gap-2 text-text-secondary hover:text-text transition-colors"
 					>
 						<ArrowLeft className="w-4 h-4" />
@@ -305,7 +303,7 @@ function AccountContent() {
 						<div className="pt-4 border-t border-border space-y-3">
 							<button
 								type="button"
-								onClick={() => router.push("/admin/permissions")}
+								onClick={() => navigate("/admin/permissions")}
 								disabled={user?.role !== "ADMIN"}
 								className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-border text-sm text-text hover:bg-surface-elevated disabled:opacity-50"
 							>
@@ -585,18 +583,16 @@ function AccountContent() {
 }
 
 function AccountPage() {
-	const router = useRouter();
+	const navigate = useNavigate();
 	return (
 		<AuthGuard
 			onRedirect={(path) => {
 				if (path) {
-					router.push(path);
+					navigate(path);
 				}
 			}}
 		>
-			<Suspense fallback={<div className="min-h-screen bg-surface-variant" />}>
-				<AccountContent />
-			</Suspense>
+			<AccountContent />
 		</AuthGuard>
 	);
 }

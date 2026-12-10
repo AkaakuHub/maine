@@ -1,5 +1,3 @@
-"use client";
-
 import {
 	AuthAPI,
 	AuthGuard,
@@ -24,7 +22,7 @@ import {
 	Settings,
 	Wifi,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useNavigate } from "react-router";
 import { useEffect, useState } from "react";
 
 /**
@@ -33,7 +31,7 @@ import { useEffect, useState } from "react";
  * スキャンの詳細な状態表示と制御機能を提供
  */
 function ScanManagementContent() {
-	const router = useRouter();
+	const navigate = useNavigate();
 	const scanProgress = useScanProgress();
 	const [isStartingScan, setIsStartingScan] = useState(false);
 	const [currentTime, setCurrentTime] = useState("");
@@ -94,7 +92,7 @@ function ScanManagementContent() {
 						<div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
 							<button
 								type="button"
-								onClick={() => router.push("/")}
+								onClick={() => navigate("/")}
 								className="p-1.5 sm:p-2 text-text-secondary hover:text-text hover:bg-surface-elevated rounded-lg transition-colors"
 								aria-label="ホーム"
 							>
@@ -547,14 +545,14 @@ function ScanManagementContent() {
  * 管理者専用スキャン管理ページ
  */
 export default function ScanManagementPage() {
-	const router = useRouter();
+	const navigate = useNavigate();
 
 	return (
 		<AuthGuard
 			requireAdmin={true}
 			onRedirect={(path) => {
 				if (path) {
-					router.push(path);
+					navigate(path);
 				}
 			}}
 		>

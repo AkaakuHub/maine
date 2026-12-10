@@ -1,12 +1,10 @@
-"use client";
-
 import { AuthAPI, AuthGuard, useAuthStore } from "@maine/libs";
 import { Eye, EyeOff } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useNavigate } from "react-router";
 import { useEffect, useState } from "react";
 
 function LoginContent() {
-	const router = useRouter();
+	const navigate = useNavigate();
 	const [isFirstUser, setIsFirstUser] = useState<boolean | null>(null);
 	const [isLoadingCheck, setIsLoadingCheck] = useState(true);
 	const [isLogin, setIsLogin] = useState(true);
@@ -62,7 +60,7 @@ function LoginContent() {
 					await register(formData.username, formData.email, formData.password);
 				}
 			}
-			router.push("/");
+			navigate("/");
 		} catch {
 			// エラーはstoreで処理済み
 		}
@@ -273,14 +271,14 @@ function LoginContent() {
 }
 
 export default function LoginPage() {
-	const router = useRouter();
+	const navigate = useNavigate();
 
 	return (
 		<AuthGuard
 			requireAuth={false}
 			onRedirect={(path) => {
 				if (path) {
-					router.push(path);
+					navigate(path);
 				}
 			}}
 		>

@@ -7,7 +7,7 @@
 		"packages/*"
 	],
 	"scripts": {
-		"dev": "concurrently \"pnpm --filter @maine/frontend dev:https\" \"pnpm --filter @maine/backend start:dev\"",
+		"dev": "concurrently \"pnpm --filter @maine/frontend dev\" \"pnpm --filter @maine/backend start:dev\"",
 		"start": "pnpm --filter @maine/frontend build && pnpm --filter @maine/frontend start",
 		"knip": "knip",
 		"postinstall": "pnpm lefthook install",
@@ -23,12 +23,12 @@
 		"@commitlint/cli": "^19.8.1",
 		"@commitlint/config-conventional": "^19.8.1",
 		"concurrently": "^9.2.1",
-		"knip": "^5.60.2",
+		"knip": "^6.55.0",
 		"lefthook": "^1.11.13",
-		"typescript": "^5.8.3"
+		"typescript": "7.0.2"
 	},
 	"engines": {
-		"node": "24.11.0",
+		"node": "26.15.0",
 		"pnpm": ">=8.0.0"
 	},
 	"packageManager": "pnpm@10.18.0"

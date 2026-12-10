@@ -4,6 +4,9 @@ packages:
 
 engineStrict: true
 
+overrides:
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.2000
+
 onlyBuiltDependencies:
   - '@biomejs/biome'
   - '@nestjs/core'

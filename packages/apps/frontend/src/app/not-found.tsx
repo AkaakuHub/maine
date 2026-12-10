@@ -1,5 +1,5 @@
 import { Compass, Home } from "lucide-react";
-import Link from "next/link";
+import { Link } from "react-router";
 
 type QuickLink = {
 	href: string;
@@ -48,7 +48,7 @@ export default function NotFound() {
 							{quickLinks.map(({ href, label, description, icon: Icon }) => (
 								<Link
 									key={href}
-									href={href}
+									to={href}
 									className="group relative flex items-start gap-4 rounded-2xl border border-border bg-surface-elevated/40 p-5 transition-all duration-200 hover:border-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus focus-visible:ring-offset-2"
 								>
 									<div className="flex h-12 w-12 aspect-square flex-none items-center justify-center rounded-xl bg-surface-elevated text-primary transition-colors duration-200 group-hover:bg-primary group-hover:text-text-inverse">

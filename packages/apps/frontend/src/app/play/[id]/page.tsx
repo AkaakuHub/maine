@@ -1,24 +1,24 @@
-"use client";
-
 import {
 	EmptyState,
-	LoadingScreen,
-	Navigation,
-	ResponsiveVideoLayout,
 	SettingsModal,
 	useNavigationRefresh,
 	useNetworkStatus,
-	useVideoPlayer,
 	type PlaylistVideo,
 } from "@maine/libs";
+import {
+	LoadingScreen,
+	Navigation,
+	ResponsiveVideoLayout,
+	useVideoPlayer,
+} from "@maine/libs/player";
 import { WifiOff } from "lucide-react";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useParams, useNavigate, useSearchParams } from "react-router";
+import { useCallback, useEffect, useState } from "react";
 
 export default function PlayPage() {
-	const router = useRouter();
-	const params = useParams();
-	const searchParams = useSearchParams();
+	const navigate = useNavigate();
+	const { id } = useParams<"id">();
+	const [searchParams] = useSearchParams();
 	const { isOnline } = useNetworkStatus();
 	const { triggerVideoRefresh } = useNavigationRefresh();
 	const [showNetworkWarning, setShowNetworkWarning] = useState(false);
@@ -26,30 +26,23 @@ export default function PlayPage() {
 	const [showSettings, setShowSettings] = useState(false);
 
 	// ナビゲーション用のコールバック
-	const rawReturnTo = searchParams?.get("returnTo") || null;
-	const returnToPath = useMemo(() => {
-		if (!rawReturnTo) {
-			return null;
-		}
-		return rawReturnTo.startsWith("/") ? rawReturnTo : null;
-	}, [rawReturnTo]);
+	const rawReturnTo = searchParams.get("returnTo");
+	const returnToPath =
+		rawReturnTo === "/" || rawReturnTo?.startsWith("/?") ? rawReturnTo : null;
 
 	const handleGoBackCallback = useCallback(() => {
 		triggerVideoRefresh();
 		if (returnToPath) {
-			router.push(returnToPath);
+			navigate(returnToPath);
 		} else {
-			router.back();
+			navigate(-1);
 		}
-	}, [router, triggerVideoRefresh, returnToPath]);
+	}, [navigate, triggerVideoRefresh, returnToPath]);
 
 	const handleGoHomeCallback = useCallback(() => {
 		triggerVideoRefresh();
-		router.push(returnToPath ?? "/");
-	}, [router, triggerVideoRefresh, returnToPath]);
-
-	const rawId = params.id;
-	const id = Array.isArray(rawId) ? rawId[0] : rawId;
+		navigate(returnToPath ?? "/");
+	}, [navigate, triggerVideoRefresh, returnToPath]);
 
 	const {
 		videoData,
@@ -147,7 +140,7 @@ export default function PlayPage() {
 					<div className="flex gap-3">
 						<button
 							type="button"
-							onClick={() => router.push("/")}
+							onClick={() => navigate("/")}
 							className="flex-1 px-4 py-2 bg-primary text-text rounded-lg hover:bg-primary-hover transition-colors"
 						>
 							ホームに戻る
@@ -260,7 +253,7 @@ export default function PlayPage() {
 				playlistVideos={playlistVideos}
 				playlistLoading={playlistLoading}
 				onVideoSelect={(video: PlaylistVideo) => {
-					router.push(`/play/${video.id}`);
+					navigate(`/play/${video.id}`);
 				}}
 			/>
 

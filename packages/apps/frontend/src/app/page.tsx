@@ -1,5 +1,3 @@
-"use client";
-
 import {
 	AuthGuard,
 	EmptyState,
@@ -17,12 +15,12 @@ import {
 	useVideos,
 	useWarningDialog,
 } from "@maine/libs";
-import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useRef } from "react";
+import { useNavigate, useSearchParams } from "react-router";
+import { useCallback, useEffect, useRef } from "react";
 
 const HomeContent = () => {
-	const router = useRouter();
-	const searchParams = useSearchParams();
+	const navigate = useNavigate();
+	const [searchParams] = useSearchParams();
 	const isInitialized = useRef(false);
 	const { shouldRefreshVideos, consumeRefresh } = useNavigationRefresh();
 
@@ -72,23 +70,23 @@ const HomeContent = () => {
 		if (isInitialized.current) {
 			const params = getSearchParams();
 			const query = params.toString();
-			const currentQuery = searchParams?.toString() || "";
+			const currentQuery = searchParams.toString() || "";
 
 			if (query !== currentQuery) {
 				const newUrl = query ? `/?${query}` : "/";
 
 				// 履歴エントリを作成するかどうかを判定
 				if (shouldCreateHistoryEntry) {
-					router.push(newUrl, { scroll: false });
+					navigate(newUrl, { preventScrollReset: true });
 					setShouldCreateHistoryEntry(false); // フラグをリセット
 				} else {
-					router.replace(newUrl, { scroll: false });
+					navigate(newUrl, { replace: true, preventScrollReset: true });
 				}
 			}
 		}
 	}, [
 		getSearchParams,
-		router,
+		navigate,
 		searchParams,
 		shouldCreateHistoryEntry,
 		setShouldCreateHistoryEntry,
@@ -109,9 +107,9 @@ const HomeContent = () => {
 				returnPath === "/"
 					? basePath
 					: `${basePath}?returnTo=${encodeURIComponent(returnPath)}`;
-			router.push(targetUrl);
+			navigate(targetUrl);
 		},
-		[router, buildReturnPath],
+		[navigate, buildReturnPath],
 	);
 
 	const handleSwitchTab = useCallback(
@@ -213,8 +211,8 @@ const HomeContent = () => {
 						viewMode={viewMode}
 						onShowSettings={handleShowSettings}
 						onViewModeChange={setViewMode}
-						onScanNavigate={() => router.push("/scan")}
-						router={router}
+						onScanNavigate={() => navigate("/scan")}
+						onNavigate={navigate}
 					/>
 
 					<TabNavigation activeTab={activeTab} onTabChange={handleSwitchTab} />
@@ -308,25 +306,17 @@ const HomeContent = () => {
 };
 
 const Home = () => {
-	const router = useRouter();
+	const navigate = useNavigate();
 
 	return (
 		<AuthGuard
 			onRedirect={(path) => {
 				if (path) {
-					router.push(path);
+					navigate(path);
 				}
 			}}
 		>
-			<Suspense
-				fallback={
-					<div className="min-h-screen bg-surface-variant">
-						<div className="container mx-auto px-4 py-8">Loading...</div>
-					</div>
-				}
-			>
-				<HomeContent />
-			</Suspense>
+			<HomeContent />
 		</AuthGuard>
 	);
 };

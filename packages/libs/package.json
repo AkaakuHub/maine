@@ -20,13 +20,16 @@
 	},
 	"devDependencies": {
 		"@biomejs/biome": "1.9.4",
-		"@types/node": "^22.15.29",
-		"typescript": "^5.8.3"
+		"@types/node": "^26.6.12"
 	},
 	"peerDependencies": {
 		"@types/react": "^19.1.6",
 		"@types/react-dom": "^19.1.5",
 		"react": "^19.1.0",
 		"react-dom": "^19.1.0"
+	},
+	"exports": {
+		".": "./src/index.ts",
+		"./player": "./src/player.ts"
 	}
 }

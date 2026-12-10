@@ -1,5 +1,3 @@
-"use client";
-
 import { AuthAPI, AuthGuard, cn, createApiUrl } from "@maine/libs";
 import {
 	ChevronDown,
@@ -13,7 +11,7 @@ import {
 	Users,
 	X,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useNavigate } from "react-router";
 import { useEffect, useState } from "react";
 
 interface User {
@@ -47,7 +45,7 @@ interface DirectoryNode {
 }
 
 function PermissionsManagementContent() {
-	const router = useRouter();
+	const navigate = useNavigate();
 	const [users, setUsers] = useState<User[]>([]);
 	const [selectedUser, setSelectedUser] = useState<User | null>(null);
 	const [directories, setDirectories] = useState<DirectoryNode[]>([]);
@@ -486,7 +484,7 @@ function PermissionsManagementContent() {
 						<div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
 							<button
 								type="button"
-								onClick={() => router.push("/")}
+								onClick={() => navigate("/")}
 								className="p-1.5 sm:p-2 text-text-secondary hover:text-text hover:bg-surface-elevated rounded-lg transition-colors"
 								aria-label="ホーム"
 							>
@@ -495,7 +493,7 @@ function PermissionsManagementContent() {
 
 							<button
 								type="button"
-								onClick={() => router.push("/scan")}
+								onClick={() => navigate("/scan")}
 								className="p-1.5 sm:p-2 text-text-secondary hover:text-text hover:bg-surface-elevated rounded-lg transition-colors"
 								aria-label="スキャン"
 							>
@@ -667,14 +665,14 @@ function PermissionsManagementContent() {
  * 管理者専用権限管理ページ
  */
 export default function PermissionsManagementPage() {
-	const router = useRouter();
+	const navigate = useNavigate();
 
 	return (
 		<AuthGuard
 			requireAdmin={true}
 			onRedirect={(path) => {
 				if (path) {
-					router.push(path);
+					navigate(path);
 				}
 			}}
 		>

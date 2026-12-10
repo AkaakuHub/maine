@@ -56,7 +56,7 @@ export interface ScanProgressEvent {
 	};
 }
 
-export class SSEConnectionStore {
+class SSEConnectionStore {
 	private static instance: SSEConnectionStore;
 	private connections = new Map<string, SSEConnection>();
 	private lastProgressEvent: ScanProgressEvent | null = null;

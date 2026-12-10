@@ -3,13 +3,13 @@ import { IsNotEmpty, IsString } from "class-validator";
 export class LoginDto {
 	@IsString()
 	@IsNotEmpty()
-	username: string;
+	username!: string;
 
 	@IsString()
 	@IsNotEmpty()
-	challengeToken: string;
+	challengeToken!: string;
 
 	@IsString()
 	@IsNotEmpty()
-	response: string;
+	response!: string;
 }

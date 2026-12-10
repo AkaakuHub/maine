@@ -22,7 +22,7 @@ interface HeaderSectionProps {
 	onShowSettings: () => void;
 	onViewModeChange: (mode: ViewMode) => void;
 	onScanNavigate: () => void;
-	router?: { push: (path: string) => void }; // routerをpropsで受け取る
+	onNavigate: (path: string) => void;
 }
 
 export function HeaderSection({
@@ -30,7 +30,7 @@ export function HeaderSection({
 	onShowSettings,
 	onViewModeChange,
 	onScanNavigate,
-	router,
+	onNavigate,
 }: HeaderSectionProps) {
 	const { user, logout } = useAuthStore();
 	const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
@@ -71,9 +71,6 @@ export function HeaderSection({
 								<h1 className="whitespace-nowrap text-md font-semibold text-text lg:text-xl">
 									Maine
 								</h1>
-								<p className="hidden text-xs text-text-secondary sm:block">
-									ライブラリをすばやく再生
-								</p>
 							</div>
 						</div>
 					</div>
@@ -143,10 +140,10 @@ export function HeaderSection({
 						)}
 
 						{/* Permissions Button - Admin Only */}
-						{user?.role === "ADMIN" && router && (
+						{user?.role === "ADMIN" && (
 							<button
 								type="button"
-								onClick={() => router.push("/admin/permissions")}
+								onClick={() => onNavigate("/admin/permissions")}
 								className="rounded-xl border border-transparent p-1.5 text-text-secondary transition-all hover:border-border hover:bg-surface-elevated hover:text-text sm:p-2"
 								aria-label="権限管理"
 							>
@@ -197,7 +194,7 @@ export function HeaderSection({
 												type="button"
 												onClick={() => {
 													setIsUserMenuOpen(false);
-													router?.push("/account");
+													onNavigate("/account");
 												}}
 												className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-sm text-text transition-colors hover:bg-surface-elevated"
 											>
