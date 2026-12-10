@@ -229,7 +229,11 @@ switch ($Action) {
 		$dependencyStore = Join-Path $workspaceRoot "node_modules/.pnpm"
 		Grant-ServiceTraversal @($backendRoot, $dependencyStore, $nodeExecutable, $ffmpegExecutable, $ffprobeExecutable)
 		Grant-ServiceAccess $backendRoot "(OI)(CI)RX"
-		Grant-ServiceAccess $dependencyStore "(OI)(CI)RX"
+		# Some pnpm package files have protected ACLs and do not inherit directory permissions.
+		& icacls.exe $dependencyStore /grant:r "${serviceSid}:RX" /T /C /L | Select-Object -Last 1 | Write-Host
+		if ($LASTEXITCODE -ne 0) {
+			throw "Failed to grant service access to $dependencyStore"
+		}
 		foreach ($executable in @($nodeExecutable, $ffmpegExecutable, $ffprobeExecutable)) {
 			Grant-ServiceAccess $executable "RX"
 		}
