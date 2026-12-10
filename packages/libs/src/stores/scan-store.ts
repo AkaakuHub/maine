@@ -8,6 +8,7 @@ interface ScanState {
 	connectionError: string | null;
 	connectionCount: number;
 	lastHeartbeat: Date | null;
+	scheduleRevision: number;
 
 	isScanning: boolean;
 	scanId: string | null;
@@ -47,6 +48,7 @@ interface ScanActions {
 	setConnectionState: (connected: boolean, count: number) => void;
 	setConnectionError: (error: string | null) => void;
 	setHeartbeat: (time: Date) => void;
+	scheduleChanged: () => void;
 	updateProgress: (event: ScanProgressEvent) => void;
 	resetScan: () => void;
 	setControlState: (
@@ -67,6 +69,7 @@ export const useScanStore = create<ScanStore>()(
 			connectionError: null,
 			connectionCount: 0,
 			lastHeartbeat: null,
+			scheduleRevision: 0,
 
 			isScanning: false,
 			scanId: null,
@@ -93,6 +96,8 @@ export const useScanStore = create<ScanStore>()(
 			currentPhaseElapsed: undefined,
 
 			skipStats: undefined,
+			scheduleChanged: () =>
+				set((state) => ({ scheduleRevision: state.scheduleRevision + 1 })),
 
 			setConnectionState: (connected, count) =>
 				set(

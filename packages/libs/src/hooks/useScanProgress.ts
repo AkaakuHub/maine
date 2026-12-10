@@ -69,6 +69,9 @@ export function useScanProgress() {
 							}
 							break;
 
+						case "scheduler_status":
+							useScanStore.getState().scheduleChanged();
+							break;
 						case "phase":
 						case "progress":
 						case "complete":
@@ -83,6 +86,9 @@ export function useScanProgress() {
 			};
 
 			eventSource.onerror = () => {
+				if (eventSourceRef.current !== eventSource) return;
+				eventSource.close();
+				eventSourceRef.current = null;
 				isConnectingRef.current = false;
 
 				setConnectionState(false, 0);
@@ -97,6 +103,7 @@ export function useScanProgress() {
 					reconnectAttemptsRef.current += 1;
 
 					reconnectTimeoutRef.current = setTimeout(() => {
+						reconnectTimeoutRef.current = null;
 						connect();
 					}, delay);
 				} else {
@@ -129,7 +136,10 @@ export function useScanProgress() {
 	const reconnect = useCallback(() => {
 		reconnectAttemptsRef.current = 0;
 		disconnect();
-		setTimeout(connect, SCAN.SSE_MANUAL_RECONNECT_DELAY_MS);
+		reconnectTimeoutRef.current = setTimeout(() => {
+			reconnectTimeoutRef.current = null;
+			connect();
+		}, SCAN.SSE_MANUAL_RECONNECT_DELAY_MS);
 	}, [connect, disconnect]);
 
 	const resetScanState = useCallback(() => {

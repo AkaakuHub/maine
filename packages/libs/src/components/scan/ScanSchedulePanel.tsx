@@ -20,6 +20,7 @@ export function ScanSchedulePanel({ className }: ScanSchedulePanelProps) {
 		message,
 		saveSettings,
 		updateSetting,
+		reload,
 	} = useScanSchedule();
 
 	if (isLoading) {
@@ -58,7 +59,12 @@ export function ScanSchedulePanel({ className }: ScanSchedulePanelProps) {
 					<button
 						type="button"
 						onClick={saveSettings}
-						disabled={isSaving}
+						disabled={
+							isSaving ||
+							!settings ||
+							(settings.interval === "weekly" &&
+								settings.weeklyDays.length === 0)
+						}
 						className="text-text-inverse flex items-center gap-2 px-3 py-1.5 text-sm bg-primary text-primary-foreground rounded hover:bg-primary/90 disabled:opacity-50"
 					>
 						{isSaving ? (
@@ -78,7 +84,19 @@ export function ScanSchedulePanel({ className }: ScanSchedulePanelProps) {
 			{status && <ScheduleStatus status={status} />}
 
 			{/* 設定項目 */}
-			<ScheduleSettings settings={settings} updateSetting={updateSetting} />
+			{settings ? (
+				<fieldset disabled={isSaving}>
+					<ScheduleSettings settings={settings} updateSetting={updateSetting} />
+				</fieldset>
+			) : (
+				<button
+					type="button"
+					onClick={reload}
+					className="rounded border border-border px-3 py-1.5"
+				>
+					再読み込み
+				</button>
+			)}
 		</div>
 	);
 }

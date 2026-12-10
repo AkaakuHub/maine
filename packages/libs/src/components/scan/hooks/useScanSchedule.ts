@@ -1,127 +1,157 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AuthAPI } from "../../../api/auth";
-import {
-	DEFAULT_SCHEDULE_SETTINGS,
-	type ScanScheduleSettings,
-	type SchedulerStatus,
+import { useScanStore } from "../../../stores/scan-store";
+import type {
+	ScanScheduleSettings,
+	SchedulerStatus,
 } from "../../../types/scanScheduleSettings";
 import { createApiUrl } from "../../../utils/api";
 import type { Message } from "../types";
 import { toSafeDate } from "../utils/timeFormatters";
 
+type DateFields =
+	| "nextExecution"
+	| "lastExecution"
+	| "currentExecutionStartTime";
+type ScheduleStatusResponse = Record<DateFields, string | null> &
+	Omit<SchedulerStatus, DateFields>;
+
+type ScheduleResponse =
+	| {
+			success: true;
+			settings: ScanScheduleSettings;
+			status: ScheduleStatusResponse;
+	  }
+	| { success?: false; message?: string | string[]; error?: string };
+
+async function requestSchedule(options: RequestInit = {}) {
+	const response = await fetch(createApiUrl("/scan/schedule"), {
+		...options,
+		headers: {
+			...AuthAPI.getAuthHeaders(),
+			...(options.body && { "Content-Type": "application/json" }),
+		},
+	});
+	const data: ScheduleResponse = await response.json();
+	if (!response.ok || data.success !== true) {
+		const message =
+			data.success === true ? undefined : (data.message ?? data.error);
+		throw new Error(
+			Array.isArray(message)
+				? message.join("、")
+				: (message ?? "スケジュール設定を取得できませんでした"),
+		);
+	}
+	return {
+		settings: data.settings,
+		status: {
+			...data.status,
+			nextExecution: toSafeDate(data.status.nextExecution),
+			lastExecution: toSafeDate(data.status.lastExecution),
+			currentExecutionStartTime: toSafeDate(
+				data.status.currentExecutionStartTime,
+			),
+		},
+	};
+}
+
+function formatError(error: unknown, message: string): Message {
+	return {
+		type: "error",
+		text: error instanceof Error ? error.message : message,
+	};
+}
+
 export function useScanSchedule() {
-	const [settings, setSettings] = useState<ScanScheduleSettings>(
-		DEFAULT_SCHEDULE_SETTINGS,
-	);
+	const [settings, setSettings] = useState<ScanScheduleSettings | null>(null);
 	const [status, setStatus] = useState<SchedulerStatus | null>(null);
-	const [isLoading, setIsLoading] = useState(false);
+	const [isLoading, setIsLoading] = useState(true);
 	const [isSaving, setIsSaving] = useState(false);
 	const [message, setMessage] = useState<Message | null>(null);
+	const [reloads, setReloads] = useState(0);
+	const saveRequest = useRef<AbortController | null>(null);
 
-	// 設定とステータスを読み込み
-	const loadData = useCallback(async () => {
+	useEffect(() => {
+		const controller = new AbortController();
+		const { signal } = controller;
 		setIsLoading(true);
-		try {
-			const response = await fetch(createApiUrl("/scan/schedule"), {
-				headers: AuthAPI.getAuthHeaders(),
-			});
-			if (response.ok) {
-				const data = await response.json();
+		setMessage(null);
+		void requestSchedule({ signal })
+			.then((data) => {
+				if (signal.aborted) return;
 				setSettings(data.settings);
-
-				// Convert date strings to Date objects in status
-				if (data.status) {
-					const convertedStatus: SchedulerStatus = {
-						...data.status,
-						nextExecution: toSafeDate(data.status.nextExecution),
-						lastExecution: toSafeDate(data.status.lastExecution),
-						currentExecutionStartTime: toSafeDate(
-							data.status.currentExecutionStartTime,
-						),
-					};
-					setStatus(convertedStatus);
-				}
-			} else {
-				const error = await response.json();
-				setMessage({
-					type: "error",
-					text: `設定の読み込みに失敗しました: ${error.error}`,
-				});
-			}
-		} catch {
-			setMessage({
-				type: "error",
-				text: "設定の読み込み中にエラーが発生しました",
+				setStatus(data.status);
+			})
+			.catch((error: unknown) => {
+				if (!signal.aborted)
+					setMessage(formatError(error, "設定の読み込みに失敗しました"));
+			})
+			.finally(() => {
+				if (!signal.aborted) setIsLoading(false);
 			});
-		} finally {
-			setIsLoading(false);
-		}
-	}, []);
+		return () => controller.abort();
+	}, [reloads]);
 
-	// 設定を保存
+	useEffect(() => {
+		if (isLoading) return;
+		let pending: AbortController | undefined;
+		const unsubscribe = useScanStore.subscribe((state, previous) => {
+			if (
+				state.scheduleRevision === previous.scheduleRevision &&
+				(!state.isConnected || previous.isConnected)
+			)
+				return;
+			pending?.abort();
+			const controller = new AbortController();
+			pending = controller;
+			void requestSchedule({ signal: controller.signal })
+				.then((data) => {
+					if (!controller.signal.aborted) setStatus(data.status);
+				})
+				.catch((error: unknown) => {
+					if (!controller.signal.aborted)
+						setMessage(formatError(error, "走査状態の更新に失敗しました"));
+				});
+		});
+		return () => {
+			unsubscribe();
+			pending?.abort();
+		};
+	}, [isLoading]);
+
+	useEffect(() => () => saveRequest.current?.abort(), []);
+
 	const saveSettings = async () => {
+		if (!settings || saveRequest.current) return;
+		const controller = new AbortController();
+		saveRequest.current = controller;
 		setIsSaving(true);
 		setMessage(null);
 		try {
-			const response = await fetch(createApiUrl("/scan/schedule"), {
+			const data = await requestSchedule({
 				method: "POST",
-				headers: {
-					"Content-Type": "application/json",
-					...AuthAPI.getAuthHeaders(),
-				},
 				body: JSON.stringify(settings),
+				signal: controller.signal,
 			});
-
-			if (response.ok) {
-				const data = await response.json();
-
-				// Convert date strings to Date objects in status
-				if (data.status) {
-					const convertedStatus: SchedulerStatus = {
-						...data.status,
-						nextExecution: toSafeDate(data.status.nextExecution),
-						lastExecution: toSafeDate(data.status.lastExecution),
-						currentExecutionStartTime: toSafeDate(
-							data.status.currentExecutionStartTime,
-						),
-					};
-					setStatus(convertedStatus);
-				}
-				setMessage({ type: "success", text: "スケジュール設定を保存しました" });
-			} else {
-				const error = await response.json();
-				setMessage({
-					type: "error",
-					text: `設定の保存に失敗しました: ${error.error}`,
-				});
-			}
-		} catch {
-			setMessage({ type: "error", text: "設定の保存中にエラーが発生しました" });
+			if (controller.signal.aborted) return;
+			setSettings(data.settings);
+			setStatus(data.status);
+			setMessage({ type: "success", text: "スケジュール設定を保存しました" });
+		} catch (error) {
+			if (!controller.signal.aborted)
+				setMessage(formatError(error, "設定の保存に失敗しました"));
 		} finally {
-			setIsSaving(false);
+			if (!controller.signal.aborted) setIsSaving(false);
+			saveRequest.current = null;
 		}
 	};
 
-	// 設定値の更新ハンドラー
 	const updateSetting = <K extends keyof ScanScheduleSettings>(
 		key: K,
 		value: ScanScheduleSettings[K],
 	) => {
-		setSettings((prev) => ({ ...prev, [key]: value }));
+		setSettings((previous) => previous && { ...previous, [key]: value });
 	};
-
-	// 初回読み込み
-	useEffect(() => {
-		loadData();
-	}, [loadData]);
-
-	// メッセージを自動消去
-	useEffect(() => {
-		if (message) {
-			const timer = setTimeout(() => setMessage(null), 5000);
-			return () => clearTimeout(timer);
-		}
-	}, [message]);
 
 	return {
 		settings,
@@ -131,5 +161,6 @@ export function useScanSchedule() {
 		message,
 		saveSettings,
 		updateSetting,
+		reload: () => setReloads((count) => count + 1),
 	};
 }

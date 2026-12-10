@@ -76,61 +76,65 @@ export function ScheduleSettings({
 								</select>
 							</div>
 
-							{/* 実行時刻 */}
-							<div className="space-y-2">
-								<span className="text-sm font-medium text-text-primary">
-									実行時刻
-								</span>
-								<div className="flex items-center gap-2">
-									<label htmlFor="execution-hour" className="sr-only">
-										時
-									</label>
-									<input
-										id="execution-hour"
-										type="number"
-										value={settings.executionTime.hour}
-										onChange={(e) =>
-											updateSetting("executionTime", {
-												...settings.executionTime,
-												hour: Math.max(0, Math.min(23, Number(e.target.value))),
-											})
-										}
-										min={0}
-										max={23}
-										aria-label="実行時刻（時）"
-										className="w-16 px-2 py-1 text-sm bg-surface-elevated border border-border rounded text-center focus:ring-2 focus:ring-primary focus:border-transparent"
-									/>
-									<span className="text-text-secondary">時</span>
-									<label htmlFor="execution-minute" className="sr-only">
-										分
-									</label>
-									<input
-										id="execution-minute"
-										type="number"
-										value={settings.executionTime.minute}
-										onChange={(e) =>
-											updateSetting("executionTime", {
-												...settings.executionTime,
-												minute: Math.max(
-													0,
-													Math.min(59, Number(e.target.value)),
-												),
-											})
-										}
-										min={0}
-										max={59}
-										aria-label="実行時刻（分）"
-										className="w-16 px-2 py-1 text-sm bg-surface-elevated border border-border rounded text-center focus:ring-2 focus:ring-primary focus:border-transparent"
-									/>
-									<span className="text-text-secondary">分</span>
-									<div className="ml-4 text-sm text-text-muted">
-										{formatTime(
-											settings.executionTime.hour,
-											settings.executionTime.minute,
-										)}
+							{settings.interval !== "custom" && (
+								<div className="space-y-2">
+									<span className="text-sm font-medium text-text-primary">
+										実行時刻
+									</span>
+									<div className="flex items-center gap-2">
+										<label htmlFor="execution-hour" className="sr-only">
+											時
+										</label>
+										<input
+											id="execution-hour"
+											type="number"
+											value={settings.executionTime.hour}
+											onChange={(e) =>
+												updateSetting("executionTime", {
+													...settings.executionTime,
+													hour: Math.max(
+														0,
+														Math.min(23, Number(e.target.value)),
+													),
+												})
+											}
+											min={0}
+											max={23}
+											aria-label="実行時刻（時）"
+											className="w-16 px-2 py-1 text-sm bg-surface-elevated border border-border rounded text-center focus:ring-2 focus:ring-primary focus:border-transparent"
+										/>
+										<span className="text-text-secondary">時</span>
+										<label htmlFor="execution-minute" className="sr-only">
+											分
+										</label>
+										<input
+											id="execution-minute"
+											type="number"
+											value={settings.executionTime.minute}
+											onChange={(e) =>
+												updateSetting("executionTime", {
+													...settings.executionTime,
+													minute: Math.max(
+														0,
+														Math.min(59, Number(e.target.value)),
+													),
+												})
+											}
+											min={0}
+											max={59}
+											aria-label="実行時刻（分）"
+											className="w-16 px-2 py-1 text-sm bg-surface-elevated border border-border rounded text-center focus:ring-2 focus:ring-primary focus:border-transparent"
+										/>
+										<span className="text-text-secondary">分</span>
+										<div className="ml-4 text-sm text-text-muted">
+											{formatTime(
+												settings.executionTime.hour,
+												settings.executionTime.minute,
+											)}
+										</div>
 									</div>
 								</div>
-							</div>
+							)}
 
 							{/* 週次設定 */}
 							{settings.interval === "weekly" && (
@@ -143,13 +147,17 @@ export function ScheduleSettings({
 											<button
 												key={day}
 												type="button"
+												aria-pressed={settings.weeklyDays.includes(index)}
+												disabled={
+													settings.weeklyDays.length === 1 &&
+													settings.weeklyDays[0] === index
+												}
 												onClick={() => {
 													const newDays = settings.weeklyDays.includes(index)
 														? settings.weeklyDays.filter((d) => d !== index)
 														: [...settings.weeklyDays, index].sort();
 													updateSetting("weeklyDays", newDays);
 												}}
-												// ここはこのデザインが好き
 												className={`text-text-inverse p-2 text-xs rounded border transition-colors ${
 													settings.weeklyDays.includes(index)
 														? "bg-primary text-primary-foreground border-primary"
