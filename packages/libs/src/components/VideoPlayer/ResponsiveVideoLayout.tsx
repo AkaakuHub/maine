@@ -8,7 +8,6 @@ import type { VideoFileData } from "../../type";
 import type { VideoInfoType } from "../../types/VideoInfo";
 import type { PlaylistData, PlaylistVideo } from "../../types/Playlist";
 import { PlaylistVideoList } from "../PlaylistVideoList";
-import RelatedVideos from "./RelatedVideos";
 import VideoInfo from "./VideoInfo";
 
 interface ResponsiveVideoLayoutProps {
@@ -32,7 +31,6 @@ interface ResponsiveVideoLayoutProps {
 	// プレイリスト機能
 	playlist?: PlaylistData | null;
 	playlistVideos?: PlaylistVideo[];
-	playlistLoading?: boolean;
 	onVideoSelect?: (video: PlaylistVideo) => void;
 }
 
@@ -104,9 +102,6 @@ export function ResponsiveVideoLayout({
 							className="h-full not-lg:max-h-[50vh] w-full"
 							playlistVideos={playlistVideos || []}
 							onVideoSelect={onVideoSelect}
-							onVideoEnd={() => {
-								// 動画終了時の追加処理があればここに記述
-							}}
 							id={videoData?.id}
 						/>
 					</div>
@@ -146,9 +141,6 @@ export function ResponsiveVideoLayout({
 							/>
 						</div>
 					)}
-
-					{/* 関連動画 */}
-					<RelatedVideos videoInfo={videoInfo} isMobile={false} />
 				</div>
 			</div>
 

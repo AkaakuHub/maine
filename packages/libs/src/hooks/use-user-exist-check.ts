@@ -12,7 +12,7 @@ export function useUserExistCheck() {
 		if (isAuthenticated && user && userExists === null) {
 			try {
 				await checkUserExists();
-			} catch (_error) {
+			} catch {
 				// エラーの場合はログアウト
 				logout();
 			}

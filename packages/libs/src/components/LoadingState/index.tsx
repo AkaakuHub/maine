@@ -11,7 +11,10 @@ interface LoadingStateProps {
 const LoadingSpinner = ({
 	className,
 	size = "lg",
-}: { className?: string; size?: "sm" | "md" | "lg" | "xl" }) => {
+}: {
+	className?: string;
+	size?: "sm" | "md" | "lg" | "xl";
+}) => {
 	const sizeClasses = {
 		sm: "w-8 h-8",
 		md: "w-12 h-12",
@@ -49,9 +52,9 @@ const LoadingSpinner = ({
 
 			{/* 周りの装飾ドット */}
 			<div className="absolute">
-				{Array.from({ length: 6 }, (_, i) => (
+				{Array.from({ length: 6 }, (...[, i]: [unknown, number]) => (
 					<div
-						key={`decoration-dot-${Date.now()}-${i}`}
+						key={`decoration-dot-${i}`}
 						className={cn(
 							"absolute rounded-full bg-primary/60",
 							size === "xl"
@@ -89,8 +92,8 @@ const LoadingCard = ({ className }: { className?: string }) => (
 
 const LoadingGrid = ({ count = 12 }: { count?: number }) => (
 	<div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-6">
-		{Array.from({ length: count }, (_, i) => (
-			<LoadingCard key={`loading-${Date.now()}-${i}`} />
+		{Array.from({ length: count }, (...[, i]: [unknown, number]) => (
+			<LoadingCard key={`loading-${i}`} />
 		))}
 	</div>
 );
@@ -116,9 +119,9 @@ const LoadingState = ({
 									"動画ファイルを検索して動画ライブラリを構築しています..."}
 							</p>
 							<div className="mt-6 flex space-x-2">
-								{Array.from({ length: 3 }, (_, i) => (
+								{Array.from({ length: 3 }, (...[, i]: [unknown, number]) => (
 									<div
-										key={`progress-dot-${Date.now()}-${i}`}
+										key={`progress-dot-${i}`}
 										className="w-2 h-2 bg-primary rounded-full animate-bounce"
 										style={{ animationDelay: `${i * 0.2}s` }}
 									/>

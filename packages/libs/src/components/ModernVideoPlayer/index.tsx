@@ -184,12 +184,7 @@ const ModernVideoPlayer = ({
 		onControlToggle: setShowControls,
 	});
 
-	const {
-		chapters,
-		seekToTime,
-		skippedChapter,
-		clearSkippedChapter: _clearSkippedChapter,
-	} = useVideoChapters({
+	const { chapters, seekToTime, skippedChapter } = useVideoChapters({
 		src,
 		videoRef,
 	});

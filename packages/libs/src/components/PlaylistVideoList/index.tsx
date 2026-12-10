@@ -79,7 +79,7 @@ export function PlaylistVideoList({
 			{/* 動画リスト */}
 			{expanded && (
 				<div className="space-y-2 max-h-96 overflow-y-auto">
-					{videos.map((video, _index) => {
+					{videos.map((video) => {
 						const isCurrentVideo = video.id === currentId;
 
 						return (

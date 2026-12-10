@@ -12,23 +12,23 @@ export function useBeforeUnload(options: UseBeforeUnloadOptions = {}) {
 	const { onBeforeUnload, enableLocalStorageBackup = true } = options;
 	const lastProgressDataRef = useRef<VideoProgressData | null>(null);
 	const hasUnsavedChangesRef = useRef(false);
+	const backupRef = useRef<string | null>(null);
 
 	// 進捗データを更新する関数
 	const updateProgressData = useCallback(
 		(data: VideoProgressData) => {
-			lastProgressDataRef.current = data;
+			const previous = lastProgressDataRef.current;
+			const progress =
+				previous?.filePath === data.filePath ? { ...previous, ...data } : data;
+			lastProgressDataRef.current = progress;
 			hasUnsavedChangesRef.current = true;
 
 			// LocalStorageにバックアップ保存
 			if (enableLocalStorageBackup) {
 				try {
-					localStorage.setItem(
-						"video-progress-backup",
-						JSON.stringify({
-							...data,
-							timestamp: Date.now(),
-						}),
-					);
+					const backup = JSON.stringify({ ...progress, timestamp: Date.now() });
+					localStorage.setItem("video-progress-backup", backup);
+					backupRef.current = backup;
 				} catch (error) {
 					console.warn(
 						"Failed to save progress backup to localStorage:",
@@ -77,12 +77,17 @@ export function useBeforeUnload(options: UseBeforeUnloadOptions = {}) {
 		const fetchSent = await sendProgressWithFetch(data);
 
 		if (fetchSent) {
+			if (lastProgressDataRef.current !== data) return;
 			hasUnsavedChangesRef.current = false;
 
 			// 成功した場合はLocalStorageバックアップを削除
 			if (enableLocalStorageBackup) {
 				try {
-					localStorage.removeItem("video-progress-backup");
+					if (
+						localStorage.getItem("video-progress-backup") === backupRef.current
+					) {
+						localStorage.removeItem("video-progress-backup");
+					}
 				} catch (error) {
 					console.warn("Failed to remove progress backup:", error);
 				}
@@ -110,7 +115,8 @@ export function useBeforeUnload(options: UseBeforeUnloadOptions = {}) {
 			const backup = localStorage.getItem("video-progress-backup");
 			if (!backup) return null;
 
-			const data = JSON.parse(backup);
+			const data: VideoProgressData & { timestamp: number } =
+				JSON.parse(backup);
 
 			// 5分以上古いバックアップは無視
 			if (Date.now() - data.timestamp > 5 * 60 * 1000) {
@@ -119,8 +125,8 @@ export function useBeforeUnload(options: UseBeforeUnloadOptions = {}) {
 			}
 
 			// timestampを除去してProgressDataを返す
-			const { timestamp, ...progressData } = data;
-			return progressData;
+			const { filePath, watchTime, watchProgress, isLiked } = data;
+			return { filePath, watchTime, watchProgress, isLiked };
 		} catch (error) {
 			console.warn("Failed to restore progress backup:", error);
 			return null;
@@ -172,6 +178,9 @@ export function useBeforeUnload(options: UseBeforeUnloadOptions = {}) {
 			window.removeEventListener("beforeunload", handleBeforeUnload);
 			window.removeEventListener("pagehide", handlePageHide);
 			document.removeEventListener("visibilitychange", handleVisibilityChange);
+			void saveProgressOnUnload().catch((error: unknown) => {
+				console.error("Failed to save progress after leaving playback:", error);
+			});
 		};
 	}, [saveProgressOnUnload]);
 

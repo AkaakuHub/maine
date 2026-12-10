@@ -1,7 +1,6 @@
 import {
 	EmptyState,
 	SettingsModal,
-	useNavigationRefresh,
 	useNetworkStatus,
 	type PlaylistVideo,
 } from "@maine/libs";
@@ -13,16 +12,17 @@ import {
 } from "@maine/libs/player";
 import { WifiOff } from "lucide-react";
 import { useParams, useNavigate, useSearchParams } from "react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
 export default function PlayPage() {
-	const navigate = useNavigate();
 	const { id } = useParams<"id">();
+	return <PlayVideo key={id} id={id} />;
+}
+
+function PlayVideo({ id }: { id: string | undefined }) {
+	const navigate = useNavigate();
 	const [searchParams] = useSearchParams();
 	const { isOnline } = useNetworkStatus();
-	const { triggerVideoRefresh } = useNavigationRefresh();
-	const [showNetworkWarning, setShowNetworkWarning] = useState(false);
-	const [isPageReady, setIsPageReady] = useState(false);
 	const [showSettings, setShowSettings] = useState(false);
 
 	// ナビゲーション用のコールバック
@@ -31,18 +31,16 @@ export default function PlayPage() {
 		rawReturnTo === "/" || rawReturnTo?.startsWith("/?") ? rawReturnTo : null;
 
 	const handleGoBackCallback = useCallback(() => {
-		triggerVideoRefresh();
 		if (returnToPath) {
 			navigate(returnToPath);
 		} else {
 			navigate(-1);
 		}
-	}, [navigate, triggerVideoRefresh, returnToPath]);
+	}, [navigate, returnToPath]);
 
 	const handleGoHomeCallback = useCallback(() => {
-		triggerVideoRefresh();
 		navigate(returnToPath ?? "/");
-	}, [navigate, triggerVideoRefresh, returnToPath]);
+	}, [navigate, returnToPath]);
 
 	const {
 		videoData,
@@ -61,11 +59,10 @@ export default function PlayPage() {
 		toggleWatchlist,
 		toggleDescription,
 		handleTimeUpdate,
-		loadInitialProgress,
+		initialTime,
 		// プレイリスト機能
 		playlist,
 		playlistVideos,
-		playlistLoading,
 	} = useVideoPlayer({
 		id,
 		onGoBack: handleGoBackCallback,
@@ -80,55 +77,8 @@ export default function PlayPage() {
 		setVideoError(errorMessage);
 	}, []);
 
-	// ページの準備状態を管理
-	useEffect(() => {
-		// ページのコンポーネントが読み込まれたことを示す
-		setIsPageReady(true);
-	}, []);
-
-	// ネットワーク状態の監視
-	useEffect(() => {
-		// オフライン時の処理
-		if (!isOnline && isPageReady) {
-			console.log("オフライン動画再生モード");
-			// オフライン時はストリーミング警告ではなく、IndexedDBから動画を取得
-			if (!videoSrc && !isLoading) {
-				console.log("オフライン動画の読み込みを試行中...");
-				setShowNetworkWarning(true);
-			} else if (videoSrc) {
-				// オフライン動画が正常に読み込まれた場合
-				setShowNetworkWarning(false);
-			}
-		} else if (isOnline) {
-			// オンライン時は警告を非表示
-			setShowNetworkWarning(false);
-		}
-	}, [isOnline, videoSrc, isPageReady, isLoading]);
-
-	// 進捗情報の読み込み
-	const [initialTime, setInitialTime] = useState<number>(0);
-
-	useEffect(() => {
-		if (videoData && loadInitialProgress) {
-			loadInitialProgress()
-				.then((progressData) => {
-					if (progressData?.watchTime) {
-						setInitialTime(progressData.watchTime);
-					}
-				})
-				.catch((error) => {
-					console.error("Failed to load initial progress:", error);
-				});
-		}
-	}, [videoData, loadInitialProgress]);
-
-	// オフライン時のフォールバック表示
-	if (!isPageReady) {
-		return <LoadingScreen />;
-	}
-
 	// ネットワーク警告の表示
-	if (showNetworkWarning) {
+	if (!isOnline && !videoSrc && !isLoading) {
 		return (
 			<div className="min-h-screen bg-surface-variant flex items-center justify-center">
 				<div className="max-w-md mx-auto p-8 text-center">
@@ -251,9 +201,12 @@ export default function PlayPage() {
 				onVideoError={handleVideoError}
 				playlist={playlist}
 				playlistVideos={playlistVideos}
-				playlistLoading={playlistLoading}
 				onVideoSelect={(video: PlaylistVideo) => {
-					navigate(`/play/${video.id}`);
+					if (video.id === id) return;
+					const query = returnToPath
+						? `?${new URLSearchParams({ returnTo: returnToPath })}`
+						: "";
+					navigate(`/play/${video.id}${query}`);
 				}}
 			/>
 

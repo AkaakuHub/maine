@@ -22,14 +22,11 @@ export function parseVideoFileName(fileName: string): ParsedVideoInfo {
 
 	// 日付パターン (YYYYMMDDHHMM) をマッチ
 	const datePattern = /^(\d{12})_/;
-	// const stationPattern = /_([^_]+)$/;
 
 	const dateMatch = nameWithoutExt.match(datePattern);
-	// const stationMatch = nameWithoutExt.match(stationPattern);
 
 	let cleanTitle = nameWithoutExt;
 	let broadcastDate: Date | undefined;
-	let broadcastStation: string | undefined;
 	let dayOfWeek: string | undefined;
 	let timeSlot: string | undefined;
 	let weeklySchedule: string | undefined;
@@ -59,18 +56,10 @@ export function parseVideoFileName(fileName: string): ParsedVideoInfo {
 		cleanTitle = cleanTitle.replace(datePattern, "");
 	}
 
-	// // 放送局情報を抽出
-	// if (stationMatch) {
-	// 	// broadcastStation = cleanStationName(stationMatch[1]);
-	// 	// タイトルから放送局部分を除去
-	// 	// cleanTitle = cleanTitle.replace(stationPattern, "");
-	// }
-
 	return {
 		cleanTitle: cleanTitle.trim(),
 		originalTitle: fileName,
 		broadcastDate,
-		broadcastStation,
 		dayOfWeek,
 		timeSlot,
 		weeklySchedule,

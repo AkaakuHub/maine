@@ -217,7 +217,7 @@ export const useAuthStore = () => {
 					authState.error = null;
 					notifyListeners();
 				}
-			} catch (_error) {
+			} catch {
 				authState.user = null;
 				authState.isAuthenticated = false;
 				authState.isLoading = false;
@@ -238,7 +238,7 @@ export const useAuthStore = () => {
 				authState.userExists = response.exists;
 				notifyListeners();
 				return response.exists;
-			} catch (_error) {
+			} catch {
 				// エラーの場合は存在しないとみなす
 				authState.userExists = false;
 				notifyListeners();

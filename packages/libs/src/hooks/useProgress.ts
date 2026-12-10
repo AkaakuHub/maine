@@ -7,7 +7,10 @@ interface UseProgressReturn {
 	updateProgress: (
 		params: UpdateProgressParams,
 	) => Promise<ProgressData | null>;
-	getProgress: (filePath: string) => Promise<ProgressData | null>;
+	getProgress: (
+		filePath: string,
+		signal?: AbortSignal,
+	) => Promise<ProgressData | null>;
 	loading: boolean;
 	error: string | null;
 }
@@ -55,16 +58,20 @@ export function useProgress(): UseProgressReturn {
 	);
 
 	const getProgress = useCallback(
-		async (filePath: string): Promise<ProgressData | null> => {
+		async (
+			filePath: string,
+			signal?: AbortSignal,
+		): Promise<ProgressData | null> => {
 			try {
 				setLoading(true);
 				setError(null);
 				const url = createApiUrl(
 					`/progress?filePath=${encodeURIComponent(filePath)}`,
 				);
+				const timeout = AbortSignal.timeout(30000);
 				const response = await fetch(url, {
 					headers: AuthAPI.getAuthHeaders(),
-					signal: AbortSignal.timeout(30000),
+					signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
 				});
 				if (!response.ok) {
 					const errorText = await response.text();
@@ -78,8 +85,10 @@ export function useProgress(): UseProgressReturn {
 
 				return result.data;
 			} catch (err) {
-				console.error("Failed to get progress:", err);
-				setError(err instanceof Error ? err.message : "Unknown error");
+				if (!signal?.aborted) {
+					console.error("Failed to get progress:", err);
+					setError(err instanceof Error ? err.message : "Unknown error");
+				}
 				return null;
 			} finally {
 				setLoading(false);

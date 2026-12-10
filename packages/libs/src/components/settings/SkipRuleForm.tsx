@@ -17,7 +17,7 @@ export function SkipRuleForm({ onAdd, isLoading }: SkipRuleFormProps) {
 			try {
 				await onAdd(pattern.trim());
 				setPattern("");
-			} catch (_error) {
+			} catch {
 				// エラーハンドリングは親コンポーネントで管理
 			}
 		}

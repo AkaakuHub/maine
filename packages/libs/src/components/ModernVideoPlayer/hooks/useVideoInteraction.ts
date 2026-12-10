@@ -1,4 +1,5 @@
-import { useCallback, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { createPictureInPictureSession } from "../pictureInPicture";
 import type { HTMLVideoElementWithFullscreen } from "../types";
 
 interface UseVideoInteractionProps {
@@ -28,6 +29,22 @@ export function useVideoInteraction({
 	const [lastTapTime, setLastTapTime] = useState(0);
 	const [lastTapX, setLastTapX] = useState(0);
 	const [lastDoubleTapTime, setLastDoubleTapTime] = useState(0);
+	const pictureInPicture = useRef<ReturnType<
+		typeof createPictureInPictureSession
+	> | null>(null);
+
+	useLayoutEffect(() => {
+		const video = videoRef.current;
+		if (!video) return;
+		const session = createPictureInPictureSession(video, video.ownerDocument);
+		pictureInPicture.current = session;
+		return () => {
+			pictureInPicture.current = null;
+			void session.dispose().catch((error: unknown) => {
+				console.error("Failed to close picture-in-picture:", error);
+			});
+		};
+	}, [videoRef]);
 
 	// YouTube風ダブルタップ機能
 	const handleVideoTap = useCallback(
@@ -96,18 +113,12 @@ export function useVideoInteraction({
 
 	// ピクチャーインピクチャー
 	const togglePictureInPicture = useCallback(async () => {
-		if (!videoRef.current) return;
-
 		try {
-			if (document.pictureInPictureElement) {
-				await document.exitPictureInPicture();
-			} else {
-				await videoRef.current.requestPictureInPicture();
-			}
+			await pictureInPicture.current?.toggle();
 		} catch (error) {
 			console.error("Picture-in-picture error:", error);
 		}
-	}, [videoRef]);
+	}, []);
 
 	return {
 		lastTapTime,

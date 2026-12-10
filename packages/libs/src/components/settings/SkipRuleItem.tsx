@@ -38,7 +38,7 @@ export function SkipRuleItem({
 				await onUpdate(rule.id, { pattern: editPattern.trim() });
 				setIsEditing(false);
 				setEditPattern("");
-			} catch (_error) {
+			} catch {
 				// エラーハンドリングは親コンポーネントで管理
 			}
 		}

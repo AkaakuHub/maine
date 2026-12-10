@@ -1,5 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
+import {
+	useCallback,
+	useEffect,
+	useEffectEvent,
+	useRef,
+	useState,
+} from "react";
 import type { HTMLVideoElementWithFullscreen } from "../types";
+import { getResumePosition } from "../resumePosition";
 
 interface UseVideoElementProps {
 	videoRef: React.RefObject<HTMLVideoElementWithFullscreen | null>;
@@ -45,11 +52,11 @@ export function useVideoElement({
 		if (!videoRef.current) return;
 
 		if (videoRef.current.paused) {
-			videoRef.current.play();
-			setIsPlaying(true);
+			void videoRef.current.play().catch(() => {
+				// Playback can be rejected by the browser.
+			});
 		} else {
 			videoRef.current.pause();
-			setIsPlaying(false);
 		}
 	}, [videoRef]);
 
@@ -107,80 +114,80 @@ export function useVideoElement({
 		return 5;
 	}, [duration]);
 
-	// ビデオイベントリスナーの設定
+	const restoredPosition = useRef(false);
+	const restorePosition = useCallback(
+		(video: HTMLVideoElement) => {
+			if (restoredPosition.current || !Number.isFinite(video.duration)) return;
+			const time = getResumePosition(
+				initialTime,
+				video.currentTime,
+				video.duration,
+			);
+			if (time === null) return;
+			restoredPosition.current = true;
+			video.currentTime = time;
+			setCurrentTime(time);
+		},
+		[initialTime],
+	);
+
+	useEffect(() => {
+		const video = videoRef.current;
+		if (!video) return;
+		video.volume = volume;
+		video.muted = isMuted;
+		video.playbackRate = playbackRate;
+	}, [videoRef, volume, isMuted, playbackRate]);
+
+	useEffect(() => {
+		if (videoRef.current) restorePosition(videoRef.current);
+	}, [videoRef, restorePosition]);
+
+	const reportTime = useEffectEvent((video: HTMLVideoElement) => {
+		if (!isSeeking) setCurrentTime(video.currentTime);
+		if (Number.isFinite(video.duration) && video.duration > 0) {
+			onTimeUpdate?.(video.currentTime, video.duration);
+		}
+	});
+	const reportEnd = useEffectEvent(() => onVideoEnd?.());
+	const startPlayback = useEffectEvent((video: HTMLVideoElement) => {
+		setDuration(Number.isFinite(video.duration) ? video.duration : 0);
+		restorePosition(video);
+		void video.play().catch(() => {
+			// The play control remains available when autoplay is blocked.
+		});
+	});
+
 	useEffect(() => {
 		const video = videoRef.current;
 		if (!video) return;
 
-		const handleTimeUpdate = () => {
-			const current = video.currentTime;
-			// シーク中以外は現在時刻を更新
-			if (!isSeeking) {
-				setCurrentTime(current);
-			}
-
-			if (current >= video.duration) {
+		const controller = new AbortController();
+		const { signal } = controller;
+		video.addEventListener("timeupdate", () => reportTime(video), { signal });
+		video.addEventListener("loadedmetadata", () => startPlayback(video), {
+			signal,
+			once: true,
+		});
+		video.addEventListener("play", () => setIsPlaying(true), { signal });
+		video.addEventListener("pause", () => setIsPlaying(false), { signal });
+		video.addEventListener("waiting", () => setIsBuffering(true), { signal });
+		video.addEventListener("canplay", () => setIsBuffering(false), { signal });
+		video.addEventListener(
+			"ended",
+			() => {
 				setIsPlaying(false);
-				video.pause();
-			}
+				reportEnd();
+			},
+			{ signal },
+		);
 
-			if (onTimeUpdate && video.duration) {
-				onTimeUpdate(current, video.duration);
-			}
-		};
-
-		const handleLoadedMetadata = () => {
-			setDuration(video.duration);
-
-			if (initialTime > 0 && initialTime < video.duration) {
-				video.currentTime = initialTime;
-			}
-
-			video.playbackRate = playbackRate;
-			video.volume = isMuted ? 0 : volume;
-
-			video
-				.play()
-				.then(() => {
-					setIsPlaying(true);
-				})
-				.catch(() => {
-					// ブラウザの自動再生ポリシーにより失敗する場合があります
-				});
-		};
-
-		const handleWaiting = () => setIsBuffering(true);
-		const handleCanPlay = () => setIsBuffering(false);
-		const handleVideoEnd = () => {
-			setIsPlaying(false);
-			if (onVideoEnd) {
-				onVideoEnd();
-			}
-		};
-
-		video.addEventListener("timeupdate", handleTimeUpdate);
-		video.addEventListener("loadedmetadata", handleLoadedMetadata);
-		video.addEventListener("waiting", handleWaiting);
-		video.addEventListener("canplay", handleCanPlay);
-		video.addEventListener("ended", handleVideoEnd);
-
-		return () => {
-			video.removeEventListener("timeupdate", handleTimeUpdate);
-			video.removeEventListener("loadedmetadata", handleLoadedMetadata);
-			video.removeEventListener("waiting", handleWaiting);
-			video.removeEventListener("canplay", handleCanPlay);
-			video.removeEventListener("ended", handleVideoEnd);
-		};
-	}, [
-		videoRef,
-		onTimeUpdate,
-		initialTime,
-		playbackRate,
-		volume,
-		isMuted,
-		isSeeking,
-		onVideoEnd,
-	]);
+		setIsPlaying(!video.paused && !video.ended);
+		if (video.readyState >= HTMLMediaElement.HAVE_METADATA) {
+			startPlayback(video);
+		}
+		return () => controller.abort();
+	}, [videoRef]);
 
 	return {
 		isPlaying,

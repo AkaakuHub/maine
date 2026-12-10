@@ -24,7 +24,6 @@ export function useVideoProgress({
 	// 定期保存用のref
 	const lastSavedTimeRef = useRef<number>(0);
 	const lastSavedProgressRef = useRef<number>(0);
-	const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 	// useBeforeUnloadフックで離脱時保存を処理
 	const {
@@ -90,15 +89,6 @@ export function useVideoProgress({
 		},
 		[updateProgress, markAsSaved, onProgressSaved],
 	);
-
-	// 定期保存タイマーのクリーンアップ
-	useEffect(() => {
-		return () => {
-			if (autoSaveTimerRef.current) {
-				clearTimeout(autoSaveTimerRef.current);
-			}
-		};
-	}, []);
 
 	// 時間更新ハンドラー（ModernVideoPlayerから呼ばれる）
 	const handleTimeUpdate = useCallback(
@@ -168,12 +158,12 @@ export function useVideoProgress({
 	);
 
 	// 初回進捗読み込み関数
-	const loadInitialProgress =
-		useCallback(async (): Promise<VideoProgressData | null> => {
+	const loadInitialProgress = useCallback(
+		async (signal?: AbortSignal): Promise<VideoProgressData | null> => {
 			if (!filePath) return null;
 			try {
-				const progressData = await getProgress(filePath);
-				if (progressData) {
+				const progressData = await getProgress(filePath, signal);
+				if (progressData && !signal?.aborted) {
 					// VideoProgressData型に変換
 					const videoProgressData: VideoProgressData = {
 						filePath: progressData.filePath,
@@ -191,7 +181,9 @@ export function useVideoProgress({
 				console.error("Failed to load initial progress:", error);
 			}
 			return null;
-		}, [filePath, getProgress]);
+		},
+		[filePath, getProgress],
+	);
 
 	return {
 		// 主要な関数

@@ -149,7 +149,6 @@ export default function VideoElement({
 					onError?.(errorMessage);
 				}}
 				preload="metadata"
-				autoPlay
 				playsInline
 				tabIndex={0}
 				aria-label={`動画: ${title || src.split("/").pop()?.split(".")[0] || "無題の動画"}`}
