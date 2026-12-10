@@ -2,193 +2,137 @@ import { useCallback, useEffect, useRef } from "react";
 import { AuthAPI } from "../api/auth";
 import type { VideoProgressData } from "../types/progress";
 import { createApiUrl } from "../utils/api";
+import { VIDEO_PLAYER } from "../utils/constants";
 
-interface UseBeforeUnloadOptions {
-	onBeforeUnload?: (data: VideoProgressData) => void;
-	enableLocalStorageBackup?: boolean;
-}
+const BACKUP_KEY = "video-progress-backup";
 
-export function useBeforeUnload(options: UseBeforeUnloadOptions = {}) {
-	const { onBeforeUnload, enableLocalStorageBackup = true } = options;
-	const lastProgressDataRef = useRef<VideoProgressData | null>(null);
-	const hasUnsavedChangesRef = useRef(false);
-	const backupRef = useRef<string | null>(null);
+export function useBeforeUnload() {
+	const pending = useRef<VideoProgressData | null>(null);
+	const lastBackupAt = useRef(0);
+	const backup = useRef<string | null>(null);
+	const sending = useRef(false);
 
-	// 進捗データを更新する関数
-	const updateProgressData = useCallback(
-		(data: VideoProgressData) => {
-			const previous = lastProgressDataRef.current;
-			const progress =
-				previous?.filePath === data.filePath ? { ...previous, ...data } : data;
-			lastProgressDataRef.current = progress;
-			hasUnsavedChangesRef.current = true;
-
-			// LocalStorageにバックアップ保存
-			if (enableLocalStorageBackup) {
-				try {
-					const backup = JSON.stringify({ ...progress, timestamp: Date.now() });
-					localStorage.setItem("video-progress-backup", backup);
-					backupRef.current = backup;
-				} catch (error) {
-					console.warn(
-						"Failed to save progress backup to localStorage:",
-						error,
-					);
-				}
-			}
-		},
-		[enableLocalStorageBackup],
-	);
-
-	// 通常のfetch APIで進捗を送信する関数（認証付き）
-	const sendProgressWithFetch = useCallback(
-		async (data: VideoProgressData): Promise<boolean> => {
+	const persistBackup = useCallback(
+		(progress: VideoProgressData, timestamp: number) => {
 			try {
-				const response = await fetch(createApiUrl("/progress"), {
-					method: "PUT",
-					headers: {
-						"Content-Type": "application/json",
-						...AuthAPI.getAuthHeaders(),
-					},
-					body: JSON.stringify(data),
-					keepalive: true, // ページ離脱時でも送信継続
-				});
-
-				return response.ok;
+				const serialized = JSON.stringify({ ...progress, timestamp });
+				localStorage.setItem(BACKUP_KEY, serialized);
+				backup.current = serialized;
+				lastBackupAt.current = timestamp;
 			} catch (error) {
-				console.error("Failed to send progress with fetch:", error);
-				return false;
+				console.warn("Failed to back up playback progress:", error);
 			}
 		},
 		[],
 	);
 
-	// 進捗保存を実行する関数
-	const saveProgressOnUnload = useCallback(async () => {
-		const data = lastProgressDataRef.current;
-		if (!data || !hasUnsavedChangesRef.current) return;
-
-		// カスタムコールバックを実行
-		if (onBeforeUnload) {
-			onBeforeUnload(data);
-		}
-
-		// 認証付きfetchで送信（sendBeaconの代わり）
-		const fetchSent = await sendProgressWithFetch(data);
-
-		if (fetchSent) {
-			if (lastProgressDataRef.current !== data) return;
-			hasUnsavedChangesRef.current = false;
-
-			// 成功した場合はLocalStorageバックアップを削除
-			if (enableLocalStorageBackup) {
-				try {
-					if (
-						localStorage.getItem("video-progress-backup") === backupRef.current
-					) {
-						localStorage.removeItem("video-progress-backup");
-					}
-				} catch (error) {
-					console.warn("Failed to remove progress backup:", error);
-				}
+	const updateProgressData = useCallback(
+		(progress: VideoProgressData) => {
+			pending.current = progress;
+			const now = Date.now();
+			if (
+				now - lastBackupAt.current >=
+				VIDEO_PLAYER.PROGRESS_BACKUP_INTERVAL_MS
+			) {
+				persistBackup(progress, now);
 			}
-		} else {
-			// 送信失敗時はバックアップを保持（次回起動時に復元）
-			console.warn(
-				"Progress save failed on unload, backup kept for next session",
-			);
-		}
-	}, [onBeforeUnload, sendProgressWithFetch, enableLocalStorageBackup]);
+		},
+		[persistBackup],
+	);
 
-	// 保存されていない変更があるかチェック
-	const markAsSaved = useCallback(() => {
-		hasUnsavedChangesRef.current = false;
+	const markAsSaved = useCallback((progress: VideoProgressData) => {
+		if (pending.current !== progress) return;
+		pending.current = null;
+		try {
+			if (
+				backup.current &&
+				localStorage.getItem(BACKUP_KEY) === backup.current
+			) {
+				localStorage.removeItem(BACKUP_KEY);
+			}
+			backup.current = null;
+		} catch (error) {
+			console.warn("Failed to clear playback progress backup:", error);
+		}
 	}, []);
 
-	// LocalStorageからバックアップを復元する関数
-	const restoreFromBackup = useCallback((): VideoProgressData | null => {
-		if (!enableLocalStorageBackup) return null;
-		if (typeof window === "undefined") {
-			return null;
-		}
+	const sendProgressWithFetch = useCallback(async (data: VideoProgressData) => {
 		try {
-			const backup = localStorage.getItem("video-progress-backup");
-			if (!backup) return null;
+			const response = await fetch(createApiUrl("/progress"), {
+				method: "PUT",
+				headers: {
+					"Content-Type": "application/json",
+					...AuthAPI.getAuthHeaders(),
+				},
+				body: JSON.stringify(data),
+				keepalive: true,
+			});
+			return response.ok;
+		} catch (error) {
+			console.error("Failed to send playback progress:", error);
+			return false;
+		}
+	}, []);
 
-			const data: VideoProgressData & { timestamp: number } =
-				JSON.parse(backup);
-
-			// 5分以上古いバックアップは無視
-			if (Date.now() - data.timestamp > 5 * 60 * 1000) {
-				localStorage.removeItem("video-progress-backup");
+	const restoreFromBackup = useCallback((): VideoProgressData | null => {
+		try {
+			const serialized = localStorage.getItem(BACKUP_KEY);
+			if (!serialized) return null;
+			const {
+				timestamp,
+				filePath,
+				watchTime,
+				watchProgress,
+				isLiked,
+			}: VideoProgressData & { timestamp: number } = JSON.parse(serialized);
+			if (Date.now() - timestamp > VIDEO_PLAYER.PROGRESS_BACKUP_MAX_AGE_MS) {
+				localStorage.removeItem(BACKUP_KEY);
 				return null;
 			}
-
-			// timestampを除去してProgressDataを返す
-			const { filePath, watchTime, watchProgress, isLiked } = data;
 			return { filePath, watchTime, watchProgress, isLiked };
 		} catch (error) {
-			console.warn("Failed to restore progress backup:", error);
+			console.warn("Failed to restore playback progress:", error);
 			return null;
 		}
-	}, [enableLocalStorageBackup]);
+	}, []);
+
+	const saveProgress = useCallback(
+		async (progress: VideoProgressData) => {
+			if (sending.current) return;
+			sending.current = true;
+			try {
+				if (await sendProgressWithFetch(progress)) markAsSaved(progress);
+			} finally {
+				sending.current = false;
+			}
+		},
+		[markAsSaved, sendProgressWithFetch],
+	);
 
 	useEffect(() => {
-		// beforeunloadイベントリスナー
-		const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-			// 同期的に進捗保存を試行
-			saveProgressOnUnload().catch((error) => {
-				console.error("Error saving progress on beforeunload:", error);
-			});
-
-			// 保存されていない変更がある場合は確認ダイアログを表示
-			if (hasUnsavedChangesRef.current) {
-				event.preventDefault();
-				// Note: returnValue is deprecated but still needed for some browsers
-				if ("returnValue" in event) {
-					(event as BeforeUnloadEvent & { returnValue: string }).returnValue =
-						"";
-				}
-			}
+		const flush = () => {
+			const progress = pending.current;
+			if (!progress) return;
+			persistBackup(progress, Date.now());
+			void saveProgress(progress);
+		};
+		const saveWhenHidden = () => {
+			if (document.visibilityState === "hidden") void flush();
 		};
 
-		// pagehideイベントリスナー（モバイル対応）
-		const handlePageHide = () => {
-			saveProgressOnUnload().catch((error) => {
-				console.error("Error saving progress on pagehide:", error);
-			});
-		};
-
-		// visibilitychangeイベントリスナー（タブの非表示検知）
-		const handleVisibilityChange = () => {
-			if (document.visibilityState === "hidden") {
-				saveProgressOnUnload().catch((error) => {
-					console.error("Error saving progress on visibility change:", error);
-				});
-			}
-		};
-
-		// イベントリスナーを登録
-		window.addEventListener("beforeunload", handleBeforeUnload);
-		window.addEventListener("pagehide", handlePageHide);
-		document.addEventListener("visibilitychange", handleVisibilityChange);
-
+		window.addEventListener("pagehide", flush);
+		document.addEventListener("visibilitychange", saveWhenHidden);
 		return () => {
-			// クリーンアップ
-			window.removeEventListener("beforeunload", handleBeforeUnload);
-			window.removeEventListener("pagehide", handlePageHide);
-			document.removeEventListener("visibilitychange", handleVisibilityChange);
-			void saveProgressOnUnload().catch((error: unknown) => {
-				console.error("Failed to save progress after leaving playback:", error);
-			});
+			window.removeEventListener("pagehide", flush);
+			document.removeEventListener("visibilitychange", saveWhenHidden);
+			void flush();
 		};
-	}, [saveProgressOnUnload]);
+	}, [persistBackup, saveProgress]);
 
 	return {
 		updateProgressData,
-		markAsSaved,
+		saveProgress,
 		restoreFromBackup,
 		sendProgressWithFetch,
-		hasUnsavedChanges: () => hasUnsavedChangesRef.current,
 	};
 }
