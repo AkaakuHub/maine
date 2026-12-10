@@ -8,13 +8,12 @@ overrides:
   vite: npm:@voidzero-dev/vite-plus-core@8.4.2000
 
 onlyBuiltDependencies:
-  - '@biomejs/biome'
-  - '@nestjs/core'
-  - '@prisma/client'
-  - '@prisma/engines'
-  - '@scarf/scarf'
-  - '@swc/core'
-  - '@tailwindcss/oxide'
+  - "@nestjs/core"
+  - "@prisma/client"
+  - "@prisma/engines"
+  - "@scarf/scarf"
+  - "@swc/core"
+  - "@tailwindcss/oxide"
   - lefthook
   - prisma
   - sharp

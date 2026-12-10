@@ -19,7 +19,6 @@ interface CliOptions {
 	password?: string;
 }
 
-
 function loadEnvFileIfNeeded() {
 	if (process.env.DATABASE_URL) {
 		return;
@@ -50,7 +49,6 @@ function loadEnvFileIfNeeded() {
 	);
 }
 
-
 function mergeEnvFromFile(envPath: string) {
 	const raw = readFileSync(envPath, "utf8");
 	for (const line of raw.split(/\r?\n/)) {
@@ -58,7 +56,7 @@ function mergeEnvFromFile(envPath: string) {
 			continue;
 		}
 
-		const match = line.match(/^\s*([A-Z0-9_\.\-]+)\s*=\s*(.*)\s*$/i);
+		const match = line.match(/^\s*([A-Z0-9_.-]+)\s*=\s*(.*)\s*$/i);
 		if (!match) {
 			continue;
 		}
@@ -67,7 +65,7 @@ function mergeEnvFromFile(envPath: string) {
 		let value = match[2] ?? "";
 
 		if (
-			(value.startsWith("\"") && value.endsWith("\"")) ||
+			(value.startsWith('"') && value.endsWith('"')) ||
 			(value.startsWith("'") && value.endsWith("'"))
 		) {
 			value = value.slice(1, -1);
@@ -122,16 +120,16 @@ async function migratePassword(username: string, password: string) {
 
 async function main() {
 	try {
-		const { username = process.env.TARGET_USER, password = process.env.TARGET_PASS } =
-			parseArgs(process.argv.slice(2));
+		const {
+			username = process.env.TARGET_USER,
+			password = process.env.TARGET_PASS,
+		} = parseArgs(process.argv.slice(2));
 
 		if (!username || !password) {
 			logger.error(
 				"Usage: pnpm ts-node scripts/migrate-password.ts --username=<name> --password=<plain>",
 			);
-			logger.error(
-				"または環境変数 TARGET_USER/TARGET_PASS を設定してください",
-			);
+			logger.error("または環境変数 TARGET_USER/TARGET_PASS を設定してください");
 			process.exit(1);
 		}
 

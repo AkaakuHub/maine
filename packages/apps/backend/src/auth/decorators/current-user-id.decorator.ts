@@ -11,7 +11,7 @@ type RequestWithOptionalUser = {
 };
 
 export const CurrentUserId = createParamDecorator(
-	(_data: unknown, ctx: ExecutionContext): string => {
+	(...[, ctx]: [unknown, ExecutionContext]): string => {
 		const request = ctx.switchToHttp().getRequest<RequestWithOptionalUser>();
 		const userId = request.user?.userId;
 

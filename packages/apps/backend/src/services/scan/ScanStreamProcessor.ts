@@ -90,17 +90,16 @@ export class ScanStreamProcessor {
 		const fileStream = Readable.from(allVideoFiles);
 
 		// メタデータ処理変換ストリーム
-		const self = this;
 		const logger = this.logger;
 		const metadataTransform = new Transform({
 			objectMode: true,
 			highWaterMark: this.settings.batchSize,
-			async transform(videoFile: VideoFile, encoding, callback) {
+			transform: async (videoFile: VideoFile, encoding, callback) => {
 				// encoding parameter required by Transform interface but unused
 				void encoding;
 				try {
 					// 制御状態をチェック（一時停止・キャンセル）
-					await self.checkScanControl(scanId);
+					await this.checkScanControl(scanId);
 
 					let { fileSize, lastModified } = videoFile;
 					let duration: number | null;
@@ -108,10 +107,10 @@ export class ScanStreamProcessor {
 						ReturnType<FFprobeMetadataExtractor["extractMetadata"]>
 					> | null = null;
 
-					if (self.settings.scanMode === "lightweight") {
+					if (this.settings.scanMode === "lightweight") {
 						duration = null;
 					} else {
-						extractedMetadata = await self.ffprobeExtractor.extractMetadata(
+						extractedMetadata = await this.ffprobeExtractor.extractMetadata(
 							videoFile.filePath,
 						);
 						fileSize = extractedMetadata.fileSize;
@@ -123,10 +122,10 @@ export class ScanStreamProcessor {
 
 					// サムネイル生成（既に取得したメタデータを使用）
 					let thumbnailPath: string | null = null;
-					if (self.settings.scanMode !== "lightweight" && extractedMetadata) {
+					if (this.settings.scanMode !== "lightweight" && extractedMetadata) {
 						try {
 							const thumbnailResult =
-								await self.thumbnailGenerator.generateThumbnail(
+								await this.thumbnailGenerator.generateThumbnail(
 									videoFile.filePath,
 									recordId,
 									extractedMetadata, // 既に取得済みのメタデータを渡す
@@ -144,9 +143,9 @@ export class ScanStreamProcessor {
 					const parsedInfo = parseVideoFileName(videoFile.fileName);
 
 					// プレイリストの割り当て
-					const playlist = self.playlistDetector.assignPlaylist(
+					const playlist = this.playlistDetector.assignPlaylist(
 						videoFile.filePath,
-						self.playlists,
+						this.playlists,
 					);
 
 					// DBレコードとして準備
@@ -156,7 +155,7 @@ export class ScanStreamProcessor {
 						fileName: videoFile.fileName,
 						title: parsedInfo.cleanTitle,
 						fileSize,
-						episode: self.extractEpisode(videoFile.fileName) ?? null,
+						episode: this.extractEpisode(videoFile.fileName) ?? null,
 						year: parsedInfo.broadcastDate?.getFullYear() ?? null,
 						duration,
 						thumbnailPath,
@@ -168,29 +167,29 @@ export class ScanStreamProcessor {
 					processedCount++;
 
 					// メモリ使用量をチェック
-					const memUsage = self.getMemoryUsage();
-					if (memUsage.used > self.settings.memoryThresholdMB) {
+					const memUsage = this.getMemoryUsage();
+					if (memUsage.used > this.settings.memoryThresholdMB) {
 						logger.warn(
-							`⚠️ Memory threshold exceeded: ${memUsage.used}MB > ${self.settings.memoryThresholdMB}MB`,
+							`⚠️ Memory threshold exceeded: ${memUsage.used}MB > ${this.settings.memoryThresholdMB}MB`,
 						);
 
 						// メモリプレッシャー時の処理調整
 						await new Promise((resolve) =>
-							setTimeout(resolve, self.settings.sleepInterval * 2),
+							setTimeout(resolve, this.settings.sleepInterval * 2),
 						);
 					}
 
 					// 進捗イベント送信（1ファイルごと）
 					const updateInterval = Math.max(
 						1,
-						self.settings.progressUpdateInterval,
+						this.settings.progressUpdateInterval,
 					);
 					const shouldEmitProgress =
 						processedCount % updateInterval === 0 ||
 						processedCount === totalFiles;
 
 					if (shouldEmitProgress) {
-						const progressMetrics = self.calculateProgressMetrics(
+						const progressMetrics = this.calculateProgressMetrics(
 							processedCount,
 							totalFiles,
 						);
@@ -207,8 +206,8 @@ export class ScanStreamProcessor {
 							message: `ストリーム処理中 (${processedCount}/${totalFiles}) - ${videoFile.fileName}`,
 							processingSpeed: progressMetrics.processingSpeed,
 							estimatedTimeRemaining: progressMetrics.estimatedTimeRemaining,
-							phaseStartTime: self.phaseStartTime
-								? new Date(self.phaseStartTime).toISOString()
+							phaseStartTime: this.phaseStartTime
+								? new Date(this.phaseStartTime).toISOString()
 								: undefined,
 							totalElapsedTime: progressMetrics.totalElapsedTime,
 							currentPhaseElapsed: progressMetrics.currentPhaseElapsed,

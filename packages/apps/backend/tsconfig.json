@@ -3,7 +3,7 @@
 		"module": "nodenext",
 		"emitDecoratorMetadata": true,
 		"experimentalDecorators": true,
-		"types": ["node", "jest"],
+		"types": ["node"],
 		"target": "ES2023",
 		"incremental": true,
 		"skipLibCheck": true,

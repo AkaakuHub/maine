@@ -1,0 +1,15 @@
+{
+	"$schema": "./node_modules/oxfmt/configuration_schema.json",
+	"useTabs": true,
+	"printWidth": 80,
+	"endOfLine": "lf",
+	"sortPackageJson": false,
+	"ignorePatterns": [
+		"pnpm-lock.yaml",
+		"packages/apps/vr-unity/**",
+		"**/dist/**",
+		"**/.cloudflare/**",
+		"**/service-runtime/**",
+		"**/.next/**"
+	]
+}

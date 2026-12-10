@@ -1,0 +1,18 @@
+{
+	"$schema": "./node_modules/oxlint/configuration_schema.json",
+	"plugins": ["eslint", "typescript", "unicorn", "oxc"],
+	"ignorePatterns": [
+		"packages/apps/vr-unity/**",
+		"**/dist/**",
+		"**/.cloudflare/**",
+		"**/service-runtime/**",
+		"**/.next/**"
+	],
+	"rules": {
+		"typescript/no-explicit-any": "error",
+		"react/rules-of-hooks": "error",
+		"react/exhaustive-deps": "error",
+		"react/jsx-key": "error",
+		"eslint/no-unused-vars": ["error", { "args": "all" }]
+	}
+}
