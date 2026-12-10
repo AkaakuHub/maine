@@ -15,6 +15,6 @@
 			"@maine/libs": ["../../libs/src/index"]
 		}
 	},
-	"include": ["src", "vite.config.ts"],
+	"include": ["src", "vite.config.ts", "cloudflare.config.ts"],
 	"exclude": ["node_modules"]
 }

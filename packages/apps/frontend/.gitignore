@@ -72,3 +72,4 @@ certificates
 .open-next
 
 wrangler.toml
+.cloudflare/

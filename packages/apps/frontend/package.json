@@ -5,11 +5,9 @@
 	"scripts": {
 		"dev": "vp dev",
 		"build": "vp build",
-		"build:open": "pnpm build",
 		"start": "vp preview",
 		"preview": "pnpm build && vp preview",
-		"deploy": "pnpm build && wrangler deploy --config wrangler.jsonc",
-		"cf:typegen": "wrangler types --config wrangler.jsonc --env-interface CloudflareEnv cloudflare-env.d.ts",
+		"deploy": "pnpm build && cf deploy dist",
 		"lint": "biome lint --write ./src",
 		"format": "biome format --write ./src",
 		"typecheck": "tsc --noEmit"
@@ -30,9 +28,10 @@
 		"@types/react-dom": "^19.1.5",
 		"@vitejs/plugin-basic-ssl": "^2.3.0",
 		"@vitejs/plugin-react-swc": "^4.3.3",
+		"cf": "1.0.0",
 		"tailwindcss": "^4.1.8",
 		"vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
-		"vite-plus": "^1.10.0",
-		"wrangler": "^4.45.3"
-	}
+		"vite-plus": "^1.10.0"
+	},
+	"type": "module"
 }
