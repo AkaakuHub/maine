@@ -9,7 +9,6 @@ import { SCAN } from "../utils/constants";
 export interface ScanScheduleSettings {
 	// 基本スケジュール設定
 	enabled: boolean; // スケジュール機能の有効/無効
-	cronPattern?: string; // 内部用cron式（自動生成）
 
 	// UIサポート用設定（cronパターン生成に使用）
 	interval: "daily" | "weekly" | "monthly" | "custom"; // 実行間隔
@@ -30,7 +29,6 @@ export interface ScanScheduleSettings {
 	// 制御設定
 	skipIfRunning: boolean; // 手動実行中はスキップ
 	maxExecutionTimeMinutes: number; // 最大実行時間（タイムアウト）
-	onlyWhenIdle: boolean; // システムアイドル時のみ実行（将来拡張用）
 }
 
 /**
@@ -57,7 +55,6 @@ export const DEFAULT_SCHEDULE_SETTINGS: ScanScheduleSettings = {
 	// 制御設定
 	skipIfRunning: true, // 安全のため有効
 	maxExecutionTimeMinutes: SCAN.DEFAULT_MAX_EXECUTION_TIME_MINUTES,
-	onlyWhenIdle: false, // 将来実装予定
 };
 
 /**

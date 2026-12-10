@@ -1,6 +1,6 @@
 import {
 	Injectable,
-	type OnModuleDestroy,
+	type OnApplicationShutdown,
 	type OnModuleInit,
 } from "@nestjs/common";
 import { PrismaClient } from "@prisma/client";
@@ -8,13 +8,13 @@ import { PrismaClient } from "@prisma/client";
 @Injectable()
 export class PrismaService
 	extends PrismaClient
-	implements OnModuleInit, OnModuleDestroy
+	implements OnModuleInit, OnApplicationShutdown
 {
 	async onModuleInit() {
 		await this.$connect();
 	}
 
-	async onModuleDestroy() {
+	async onApplicationShutdown() {
 		await this.$disconnect();
 	}
 }

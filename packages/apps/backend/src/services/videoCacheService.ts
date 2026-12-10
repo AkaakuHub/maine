@@ -1,6 +1,8 @@
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import { randomUUID } from "node:crypto";
+import { aborted } from "node:util";
+import { setTimeout as delay } from "node:timers/promises";
 import { prisma } from "../common/database/prisma.service";
 import type { Prisma } from "@prisma/client";
 import {
@@ -28,7 +30,11 @@ import { ScanCheckpointManager } from "./scan/ScanCheckpointManager";
 import { ScanProgressCalculator } from "./scan/ScanProgressCalculator";
 import { FFprobeMetadataExtractor } from "./FFprobeMetadataExtractor";
 import { ThumbnailGenerator } from "./ThumbnailGenerator";
-import { ScanScheduler } from "./ScanScheduler";
+type ScanResult = {
+	success: boolean;
+	outcome: "completed" | "failed" | "cancelled";
+	message: string;
+};
 
 /**
  * リファクタリングされたビデオキャッシュサービス
@@ -38,7 +44,6 @@ class VideoCacheService {
 	private static instance: VideoCacheService | null = null;
 	private readonly logger = createAppLogger(VideoCacheService.name);
 
-	private isUpdating = false;
 	private updateProgress = -1;
 	private currentScanId: string | null = null;
 	private scanSettings: ScanSettings = DEFAULT_SCAN_SETTINGS;
@@ -53,17 +58,10 @@ class VideoCacheService {
 	private playlistDetector: PlaylistDetector;
 	private detectedPlaylists: PlaylistData[] = [];
 
-	// スケジューラー（レイジー初期化）
-	private scheduler: ScanScheduler | null = null;
-	private schedulerInitialized = false;
-
-	// スキャン制御状態
+	private activeScan: Promise<ScanResult> | undefined;
+	private cancellation: AbortController | undefined;
+	private scanSignal: AbortSignal | undefined;
 	private isPaused = false;
-	private scanControl = {
-		pause: false,
-		cancel: false,
-		scanId: null as string | null,
-	};
 
 	private constructor() {
 		this.resourceMonitor = new ScanResourceMonitor(this.scanSettings);
@@ -153,46 +151,52 @@ class VideoCacheService {
 	 */
 	private async syncPlaylists(
 		detectedPlaylists: PlaylistData[],
-	): Promise<void> {
-		try {
-			const existingPlaylists = await prisma.playlist.findMany({
-				where: { isActive: true },
-			});
-
-			// 新規プレイリストの追加
-			for (const detected of detectedPlaylists) {
-				const existing = existingPlaylists.find(
-					(p) => p.path === detected.path,
-				);
-				if (!existing) {
-					await prisma.playlist.create({
-						data: {
-							id: detected.id,
-							name: detected.name,
-							path: detected.path,
-							description: detected.description,
-							isActive: true,
-							createdAt: detected.createdAt,
-							updatedAt: detected.updatedAt,
-						},
-					});
-				}
+	): Promise<PlaylistData[]> {
+		const existing = await prisma.playlist.findMany({
+			select: { id: true, path: true, isActive: true },
+		});
+		const byPath = new Map(
+			existing.map((playlist) => [playlist.path, playlist]),
+		);
+		const detectedPaths = new Set(
+			detectedPlaylists.map((playlist) => playlist.path),
+		);
+		const inactiveIds = existing
+			.filter(
+				(playlist) => playlist.isActive && !detectedPaths.has(playlist.path),
+			)
+			.map((playlist) => playlist.id);
+		const reactivatedIds: string[] = [];
+		const newPlaylists: Prisma.PlaylistCreateManyInput[] = [];
+		const playlists = detectedPlaylists.map((playlist) => {
+			const previous = byPath.get(playlist.path);
+			if (previous) {
+				if (!previous.isActive) reactivatedIds.push(previous.id);
+				return { ...playlist, id: previous.id };
 			}
-
-			// 存在しないプレイリストを非活性化
-			const detectedPaths = new Set(detectedPlaylists.map((p) => p.path));
-			for (const existing of existingPlaylists) {
-				if (!detectedPaths.has(existing.path)) {
-					await prisma.playlist.update({
-						where: { id: existing.id },
+			const { id, name, path, description } = playlist;
+			newPlaylists.push({ id, name, path, description });
+			return playlist;
+		});
+		if (inactiveIds.length || reactivatedIds.length || newPlaylists.length) {
+			await prisma.$transaction(async (tx) => {
+				if (inactiveIds.length) {
+					await tx.playlist.updateMany({
+						where: { id: { in: inactiveIds } },
 						data: { isActive: false },
 					});
 				}
-			}
-		} catch (error) {
-			this.logger.error("Failed to sync playlists:", error);
-			throw error;
+				if (reactivatedIds.length) {
+					await tx.playlist.updateMany({
+						where: { id: { in: reactivatedIds } },
+						data: { isActive: true },
+					});
+				}
+				if (newPlaylists.length)
+					await tx.playlist.createMany({ data: newPlaylists });
+			});
 		}
+		return playlists;
 	}
 
 	private async saveScanSettings(): Promise<void> {
@@ -239,33 +243,17 @@ class VideoCacheService {
 	/**
 	 * メインスキャン処理
 	 */
-	async updateVideoDatabase(): Promise<{
-		success: boolean;
-		totalFiles: number;
-		message: string;
-		scanId: string;
-	}> {
-		if (this.isUpdating) {
-			return {
-				success: false,
-				totalFiles: 0,
-				message: "スキャンが既に実行中です",
-				scanId: this.currentScanId || "",
-			};
-		}
-
-		this.isUpdating = true;
+	private async updateVideoDatabase(scheduled: boolean): Promise<ScanResult> {
 		this.updateProgress = 0;
 		const scanId = this.generateScanId();
 		this.currentScanId = scanId;
-		this.resetScanControl();
-
 		try {
+			this.scanSignal?.throwIfAborted();
 			await this.loadScanSettings();
 			this.progressCalculator.startTotalTimer();
-
-			return await this.performFullScan(scanId);
+			return await this.performFullScan(scanId, scheduled);
 		} catch (error) {
+			const cancelled = this.scanSignal?.aborted ?? false;
 			sseStore.broadcast({
 				type: "error",
 				scanId,
@@ -274,20 +262,21 @@ class VideoCacheService {
 				processedFiles: 0,
 				totalFiles: 0,
 				error: error instanceof Error ? error.message : String(error),
-				message: "スキャン処理中にエラーが発生しました",
+				message: cancelled
+					? "スキャンを中止しました"
+					: "スキャン処理中にエラーが発生しました",
 			});
 
 			return {
 				success: false,
-				totalFiles: 0,
-				message: `スキャンエラー: ${error instanceof Error ? error.message : String(error)}`,
-				scanId,
+				outcome: cancelled ? "cancelled" : "failed",
+				message: cancelled
+					? "スキャンを中止しました"
+					: `スキャンエラー: ${error instanceof Error ? error.message : String(error)}`,
 			};
 		} finally {
-			this.isUpdating = false;
 			this.currentScanId = null;
-			this.resetScanControl();
-			await this.saveScanSettings();
+			this.isPaused = false;
 		}
 	}
 
@@ -391,24 +380,24 @@ class VideoCacheService {
 		};
 	}
 
-	private async performFullScan(scanId: string): Promise<{
-		success: boolean;
-		totalFiles: number;
-		message: string;
-		scanId: string;
-	}> {
+	private async performFullScan(
+		scanId: string,
+		scheduled: boolean,
+	): Promise<ScanResult> {
 		const videoDirectories = getVideoDirectories();
 
 		const allVideoFiles = await this.performDirectoryDiscovery(
 			videoDirectories,
 			scanId,
 		);
+		await this.checkScanControl(scanId);
 		const playlists = this.playlistDetector.detectPlaylists(
 			videoDirectories,
 			allVideoFiles.map((file) => file.filePath),
 		);
-		await this.syncPlaylists(playlists);
-		this.initializeStreamProcessorWithPlaylists(playlists);
+		this.initializeStreamProcessorWithPlaylists(
+			await this.syncPlaylists(playlists),
+		);
 
 		await this.checkpointManager.saveCheckpoint(
 			scanId,
@@ -432,7 +421,10 @@ class VideoCacheService {
 		let deletedFilesCount = 0;
 
 		if (changedFiles.length > 0) {
-			if (ScanStreamProcessor.shouldUseStreamProcessing(changedFiles.length)) {
+			if (
+				scheduled ||
+				ScanStreamProcessor.shouldUseStreamProcessing(changedFiles.length)
+			) {
 				if (!this.streamProcessor) {
 					throw new Error("Stream processor not initialized");
 				}
@@ -451,6 +443,7 @@ class VideoCacheService {
 		}
 
 		// Phase 2.5: 処理済み + 未変更レコードを統合
+		await this.checkScanControl(scanId);
 		const allDbRecords = [...processedDbRecords, ...unchangedRecords];
 
 		await this.checkpointManager.saveCheckpoint(
@@ -466,6 +459,7 @@ class VideoCacheService {
 			allDbRecords,
 			new Set(processedDbRecords.map((record) => record.filePath)),
 			playlistChanges,
+			existingIdByPath,
 			scanId,
 		);
 
@@ -493,9 +487,8 @@ class VideoCacheService {
 
 		return {
 			success: true,
-			totalFiles: allDbRecords.length,
+			outcome: "completed",
 			message: `スキャン完了: ${allDbRecords.length}ファイル処理`,
-			scanId,
 		};
 	}
 
@@ -668,8 +661,11 @@ class VideoCacheService {
 			return records;
 		});
 
-		const chunkResults = await Promise.all(chunkPromises);
-		const allResults = chunkResults.flat();
+		const chunkResults = await Promise.allSettled(chunkPromises);
+		const allResults = chunkResults.flatMap((result) => {
+			if (result.status === "rejected") throw result.reason;
+			return result.value;
+		});
 
 		// メタデータ処理完了
 		sseStore.broadcast({
@@ -689,6 +685,7 @@ class VideoCacheService {
 		allDbRecords: ProcessedVideoRecord[],
 		metadataChanges: Set<string>,
 		playlistChanges: Set<string>,
+		existingIdByPath: Map<string, string>,
 		scanId: string,
 	): Promise<number> {
 		this.progressCalculator.resetPhaseTimer();
@@ -720,20 +717,13 @@ class VideoCacheService {
 			message: "データベース更新中...",
 		});
 
-		const existingRecords = await prisma.videoMetadata.findMany({
-			select: { filePath: true, id: true },
-		});
-		const existingFilePaths = new Set(existingRecords.map((r) => r.filePath));
-		const existingFileToId = new Map(
-			existingRecords.map((record) => [record.filePath, record.id]),
-		);
 		const currentFilePaths = new Set(uniqueRecords.map((r) => r.filePath));
-		const deletedFilePaths = [...existingFilePaths].filter(
+		const deletedFilePaths = [...existingIdByPath.keys()].filter(
 			(path) => !currentFilePaths.has(path),
 		);
 
 		const deletedIds = deletedFilePaths
-			.map((path) => existingFileToId.get(path))
+			.map((path) => existingIdByPath.get(path))
 			.filter((id): id is string => Boolean(id));
 
 		const dbBatchSize = Math.max(1, this.scanSettings.batchSize);
@@ -746,9 +736,11 @@ class VideoCacheService {
 		let processedDbCount = 0;
 
 		for (const chunk of recordChunks) {
+			await this.checkScanControl(scanId);
 			await prisma.$transaction(
 				async (tx: Prisma.TransactionClient) => {
 					for (const record of chunk) {
+						this.scanSignal?.throwIfAborted();
 						if (metadataChanges.has(record.filePath)) {
 							await tx.videoMetadata.upsert({
 								where: { filePath: record.filePath },
@@ -822,6 +814,7 @@ class VideoCacheService {
 			);
 		}
 
+		await this.checkScanControl(scanId);
 		if (deletedFilePaths.length > 0) {
 			await prisma.videoMetadata.deleteMany({
 				where: {
@@ -969,23 +962,14 @@ class VideoCacheService {
 		return `${SCAN.SCAN_ID_PREFIX}${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
 	}
 
-	private resetScanControl(): void {
-		this.scanControl = { pause: false, cancel: false, scanId: null };
-		this.isPaused = false;
-	}
-
 	private async checkScanControl(scanId: string): Promise<void> {
-		if (this.scanControl.pause && this.scanControl.scanId === scanId) {
-			this.isPaused = true;
-			while (this.scanControl.pause && !this.scanControl.cancel) {
-				await new Promise((resolve) => setTimeout(resolve, 1000));
-			}
-			this.isPaused = false;
+		this.scanSignal?.throwIfAborted();
+		while (this.currentScanId === scanId && this.isPaused) {
+			await delay(SCAN.PAUSE_CHECK_INTERVAL_MS, undefined, {
+				signal: this.scanSignal,
+			});
 		}
-
-		if (this.scanControl.cancel && this.scanControl.scanId === scanId) {
-			throw new Error("SCAN_CANCELLED");
-		}
+		this.scanSignal?.throwIfAborted();
 	}
 
 	async pauseScan(
@@ -994,8 +978,7 @@ class VideoCacheService {
 		if (this.currentScanId !== scanId) {
 			return { success: false, message: "無効なスキャンIDです" };
 		}
-		this.scanControl.pause = true;
-		this.scanControl.scanId = scanId;
+		this.isPaused = true;
 		return { success: true, message: "スキャンを一時停止中..." };
 	}
 
@@ -1005,7 +988,7 @@ class VideoCacheService {
 		if (this.currentScanId !== scanId) {
 			return { success: false, message: "無効なスキャンIDです" };
 		}
-		this.scanControl.pause = false;
+		this.isPaused = false;
 		return { success: true, message: "スキャンを再開しました" };
 	}
 
@@ -1015,8 +998,7 @@ class VideoCacheService {
 		if (this.currentScanId !== scanId) {
 			return { success: false, message: "無効なスキャンIDです" };
 		}
-		this.scanControl.cancel = true;
-		this.scanControl.scanId = scanId;
+		this.cancellation?.abort();
 		return { success: true, message: "スキャンをキャンセル中..." };
 	}
 
@@ -1117,28 +1099,38 @@ class VideoCacheService {
 		message: string;
 	} {
 		return {
-			isUpdating: this.isUpdating,
+			isUpdating: this.activeScan !== undefined,
 			progress: this.updateProgress,
-			message: this.isUpdating ? "スキャン中..." : "待機中",
+			message: this.activeScan ? "スキャン中..." : "待機中",
 		};
 	}
 
-	async manualRefresh(): Promise<{ success: boolean; message: string }> {
-		const result = await this.updateVideoDatabase();
-		return {
-			success: result.success,
-			message: result.message,
-		};
+	manualRefresh(signal?: AbortSignal): Promise<ScanResult> {
+		if (this.activeScan) {
+			return Promise.resolve({
+				success: false,
+				outcome: "failed",
+				message: "スキャンが既に実行中です",
+			});
+		}
+		this.cancellation = new AbortController();
+		this.scanSignal = signal
+			? AbortSignal.any([signal, this.cancellation.signal])
+			: this.cancellation.signal;
+		this.activeScan = this.updateVideoDatabase(signal !== undefined).finally(
+			() => {
+				this.activeScan = undefined;
+				this.cancellation = undefined;
+				this.scanSignal = undefined;
+			},
+		);
+		return this.activeScan;
 	}
 
-	async checkAndUpdateIfNeeded(): Promise<{
-		updated: boolean;
-		message: string;
-	}> {
-		return {
-			updated: false,
-			message: "手動スキャンのみ対応",
-		};
+	async waitForIdle(signal: AbortSignal): Promise<void> {
+		while (this.activeScan && !signal.aborted) {
+			await Promise.race([this.activeScan, aborted(signal, this)]);
+		}
 	}
 
 	getCurrentScanStatus(): {
@@ -1148,43 +1140,11 @@ class VideoCacheService {
 		scanId: string | null;
 	} {
 		return {
-			isScanning: this.isUpdating,
+			isScanning: this.activeScan !== undefined,
 			isPaused: this.isPaused,
 			progress: this.updateProgress,
 			scanId: this.currentScanId,
 		};
-	}
-
-	/**
-	 * スケジューラーを取得（レイジー初期化）
-	 */
-	getScheduler(): ScanScheduler {
-		if (!this.scheduler) {
-			this.scheduler = ScanScheduler.getInstance();
-			this.scheduler.setScanExecutor(() => this.executeScheduledScan());
-			this.scheduler.setManualScanChecker(() => this.isUpdating);
-		}
-		return this.scheduler;
-	}
-
-	async initializeSchedulerIfNeeded(): Promise<void> {
-		if (typeof window === "undefined" && !this.schedulerInitialized) {
-			await this.getScheduler().initializeFromDatabase();
-			this.schedulerInitialized = true;
-		}
-	}
-
-	private async executeScheduledScan(): Promise<void> {
-		if (this.isUpdating) {
-			return;
-		}
-
-		try {
-			await this.manualRefresh();
-		} catch (error) {
-			this.logger.error("スケジュールされたスキャンでエラー:", error);
-			throw error;
-		}
 	}
 }
 

@@ -60,7 +60,6 @@ const RETAINED_EVENT_TYPES: ReadonlySet<ScanProgressEvent["type"]> = new Set([
 	"control_resume",
 	"control_cancel",
 	"scan_stats",
-	"scheduler_status",
 ]);
 
 class SSEConnectionStore {

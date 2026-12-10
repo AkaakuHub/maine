@@ -109,7 +109,7 @@ export class ThumbnailGenerator {
 					String(quality),
 					thumbnailPath,
 				],
-				{ windowsHide: true },
+				{ windowsHide: true, timeout: FFPROBE.FFMPEG_TIMEOUT_MS },
 			);
 			const { size } = await stat(thumbnailPath);
 

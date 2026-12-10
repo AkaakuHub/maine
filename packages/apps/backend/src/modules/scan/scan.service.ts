@@ -1,6 +1,5 @@
 import { Injectable } from "@nestjs/common";
 import { createAppLogger } from "../../common/logger";
-import { sseStore } from "../../common/sse/sse-connection.store";
 import { videoCacheService } from "../../services/videoCacheService";
 import {
 	ScanSettingsService,
@@ -22,7 +21,6 @@ interface ScanControlResult {
 @Injectable()
 export class ScanService {
 	private readonly logger = createAppLogger(ScanService.name);
-
 	constructor(private readonly scanSettingsService: ScanSettingsService) {}
 
 	async getScanStatus(): Promise<ScanStatus> {
@@ -32,21 +30,6 @@ export class ScanService {
 			progress: status.progress,
 			message: status.message,
 		};
-	}
-
-	async startManualScan(): Promise<{ activeConnections: number }> {
-		const status = videoCacheService.getUpdateStatus();
-		if (status.isUpdating) {
-			throw new Error("Scan already in progress");
-		}
-
-		this.logger.debug("Starting manual scan");
-
-		videoCacheService.manualRefresh().catch((error) => {
-			this.logger.error("Background scan failed:", error);
-		});
-
-		return { activeConnections: sseStore.getConnectionCount() };
 	}
 
 	async controlScan(

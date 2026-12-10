@@ -1,11 +1,10 @@
 import { Module } from "@nestjs/common";
-import { ScanSchedulerService } from "../scan/scan-scheduler.service";
-import { ScheduleStatusController } from "./schedule-status.controller";
+import { ScanSchedulerService } from "./scan-scheduler.service";
 import { ScheduleController } from "./schedule.controller";
+import { ScheduleRepository } from "./schedule.repository";
 
 @Module({
-	controllers: [ScheduleStatusController, ScheduleController],
-	providers: [ScanSchedulerService],
-	exports: [ScanSchedulerService],
+	controllers: [ScheduleController],
+	providers: [ScanSchedulerService, ScheduleRepository],
 })
 export class ScheduleModule {}

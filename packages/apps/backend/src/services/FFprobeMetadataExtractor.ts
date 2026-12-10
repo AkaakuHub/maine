@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { createAppLogger } from "../common/logger";
+import { FFPROBE } from "../utils/constants";
 
 const execFileAsync = promisify(execFile);
 const logger = createAppLogger("FFprobeMetadataExtractor");
@@ -51,7 +52,7 @@ export class FFprobeMetadataExtractor {
 					"format=duration",
 					filePath,
 				],
-				{ windowsHide: true },
+				{ windowsHide: true, timeout: FFPROBE.FFPROBE_TIMEOUT_MS },
 			);
 
 			if (!stdout.trim()) {
