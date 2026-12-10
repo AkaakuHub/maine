@@ -12,7 +12,7 @@ FFmpegとFFprobeをPATHに追加し、バックエンドの`.env`を設定する
 
 依存関係を更新する場合は、`pnpm service:stop`で停止してから`pnpm install`を実行する。
 
-サービスは`LocalService`で動作する。動画が別のディスクにある場合は`NT SERVICE\MaineBackend`に対象フォルダーの読み取りと実行を許可する。SQLiteの保存先を`prisma`以外に設定する場合は、そのフォルダーに同サービスの変更権限を付与する。
+サービスは`LocalService`で動作する。`VIDEO_DIRECTORY`には動画フォルダーの実際の絶対パスを指定する。サービス起動時に指定フォルダーの読み取りを`NT SERVICE\MaineBackend`に許可し、一覧から外れたフォルダーの許可を解除する。SQLiteの保存先を`prisma`以外に設定する場合は、そのフォルダーに同サービスの変更権限を付与する。
 
 - 状態の確認は`pnpm service:status`
 - `.env`の変更を反映するには`pnpm service:restart`

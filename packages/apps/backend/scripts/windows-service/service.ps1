@@ -26,6 +26,7 @@ $serviceExecutable = Join-Path $runtimeDirectory "$serviceId.exe"
 $serviceConfig = Join-Path $runtimeDirectory "$serviceId.xml"
 $logDirectory = Join-Path $runtimeDirectory "logs"
 $entryPoint = Join-Path $backendRoot "dist/main.js"
+. (Join-Path $scriptDirectory "media-access.ps1")
 
 function Assert-Windows {
 	if ([System.Environment]::OSVersion.Platform -ne [System.PlatformID]::Win32NT) {
@@ -163,6 +164,17 @@ function Invoke-ServiceControl([string[]]$Arguments) {
 	return $output
 }
 
+function Get-MaineServiceSid {
+	$sid = [regex]::Match(
+		(Invoke-ServiceControl @("showsid", $serviceId) -join " "),
+		"S-1-5-80(?:-\d+){5}"
+	)
+	if (-not $sid.Success) {
+		throw "Could not resolve the SID for $serviceId"
+	}
+	return "*" + $sid.Value
+}
+
 function Grant-ServiceAccess([string]$Path, [string]$Rights) {
 	$null = & icacls.exe $Path /grant:r "${serviceSid}:$Rights"
 	if ($LASTEXITCODE -ne 0) {
@@ -192,6 +204,20 @@ function Invoke-WinSw([string]$Command) {
 	}
 }
 
+function Start-MaineService([switch]$Restart) {
+	$roots = @(Get-ConfiguredMediaRoots (Resolve-NodeExecutable))
+	$service = Get-Service -Name $serviceId
+	if ($service.Status -ne "Stopped") {
+		if (-not $Restart) {
+			return
+		}
+		Invoke-WinSw "stop"
+	}
+	Sync-MediaAccess $roots
+	Set-MediaRootsInServiceConfig $roots
+	Invoke-WinSw "start"
+}
+
 Assert-Windows
 if ($Action -ne "status") {
 	Assert-Administrator
@@ -200,6 +226,7 @@ if ($Action -ne "status") {
 switch ($Action) {
 	"install" {
 		$nodeExecutable = Resolve-NodeExecutable
+		$mediaRoots = @(Get-ConfiguredMediaRoots $nodeExecutable)
 		$ffmpegExecutable = (Get-Command ffmpeg.exe -CommandType Application).Source
 		$ffprobeExecutable = (Get-Command ffprobe.exe -CommandType Application).Source
 		Invoke-BackendBuild $nodeExecutable
@@ -221,10 +248,7 @@ switch ($Action) {
 			Invoke-WinSw "install"
 		}
 
-		$serviceSid = "*" + [regex]::Match(
-			(Invoke-ServiceControl @("showsid", $serviceId) -join " "),
-			"S-1-5-80(?:-\d+){5}"
-		).Value
+		$serviceSid = Get-MaineServiceSid
 		Invoke-ServiceControl @("sidtype", $serviceId, "unrestricted") | Out-Null
 		$dependencyStore = Join-Path $workspaceRoot "node_modules/.pnpm"
 		Grant-ServiceTraversal @($backendRoot, $dependencyStore, $nodeExecutable, $ffmpegExecutable, $ffprobeExecutable)
@@ -241,28 +265,33 @@ switch ($Action) {
 			New-Item -ItemType Directory -Force -Path $directory | Out-Null
 			Grant-ServiceAccess $directory "(OI)(CI)M"
 		}
+		Sync-MediaAccess $mediaRoots
+		Set-MediaRootsInServiceConfig $mediaRoots
 		Invoke-WinSw "start"
 	}
 	"configure" {
 		[xml]$config = Get-Content -LiteralPath $serviceConfig -Raw
 		$config.SelectSingleNode("/service/env[@name='MAINE_BACKEND_LOG_LEVEL']").SetAttribute("value", $LogLevel)
 		$config.Save($serviceConfig)
-		Invoke-WinSw "restart"
+		Start-MaineService -Restart
 	}
 	"start" {
-		Invoke-WinSw "start"
+		Start-MaineService
 	}
 	"stop" {
 		Invoke-WinSw "stop"
 	}
 	"restart" {
-		Invoke-WinSw "restart"
+		Start-MaineService -Restart
 	}
 	"status" {
 		Get-Service -Name $serviceId
 	}
 	"uninstall" {
-		Invoke-WinSw "stop"
+		if ((Get-Service -Name $serviceId).Status -ne "Stopped") {
+			Invoke-WinSw "stop"
+		}
+		Sync-MediaAccess @()
 		Invoke-WinSw "uninstall"
 	}
 }
