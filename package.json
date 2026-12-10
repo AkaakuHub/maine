@@ -18,8 +18,8 @@
 		"service:restart": "pnpm --filter @maine/backend service:restart",
 		"service:status": "pnpm --filter @maine/backend service:status",
 		"service:uninstall": "pnpm --filter @maine/backend service:uninstall",
-		"format": "oxfmt --write --no-error-on-unmatched-pattern \"*.json\" \"*.md\" lefthook.yml .vscode packages/apps/backend packages/apps/frontend packages/libs",
-		"format:check": "oxfmt --check --no-error-on-unmatched-pattern \"*.json\" \"*.md\" lefthook.yml .vscode packages/apps/backend packages/apps/frontend packages/libs",
+		"format": "oxfmt --write package.json knip.json tsconfig.base.json lefthook.yml .vscode .oxfmtrc.json .oxlintrc.json packages/apps/backend/src packages/apps/backend/scripts packages/apps/backend/package.json packages/apps/frontend/src packages/apps/frontend/index.html packages/apps/frontend/package.json packages/apps/frontend/vite.config.ts packages/apps/frontend/cloudflare.config.ts packages/libs/src packages/libs/package.json",
+		"format:check": "oxfmt --check package.json knip.json tsconfig.base.json lefthook.yml .vscode .oxfmtrc.json .oxlintrc.json packages/apps/backend/src packages/apps/backend/scripts packages/apps/backend/package.json packages/apps/frontend/src packages/apps/frontend/index.html packages/apps/frontend/package.json packages/apps/frontend/vite.config.ts packages/apps/frontend/cloudflare.config.ts packages/libs/src packages/libs/package.json",
 		"lint": "oxlint --deny-warnings packages/apps/backend packages/apps/frontend packages/libs",
 		"test": "vp test run",
 		"typecheck": "pnpm -r --if-present typecheck"
