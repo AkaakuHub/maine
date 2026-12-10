@@ -1,32 +1,28 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { ValidationPipe } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { AppModule } from "./app.module";
-import { createCorsOptions, getAllowedOrigins } from "./config/cors.config";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import * as https from "node:https";
 import { createAppLogger } from "./common/logger";
+import { createCorsOptions } from "./config/cors.config";
 
 async function bootstrap() {
 	const logger = createAppLogger("Bootstrap");
+	const isDevelopment = process.env.NODE_ENV !== "production";
 	const app = await NestFactory.create(AppModule, {
 		logger: createAppLogger("Nest"),
+		forceCloseConnections: true,
+		httpsOptions: isDevelopment
+			? {
+					key: readFileSync(join(__dirname, "..", "certs", "key.pem")),
+					cert: readFileSync(join(__dirname, "..", "certs", "cert.pem")),
+				}
+			: undefined,
 	});
 
-	// CORS設定
-	const allowedOrigins = getAllowedOrigins();
+	app.enableShutdownHooks();
 	app.enableCors(createCorsOptions());
-	logger.debug({
-		message: "CORS_ORIGINS",
-		value: process.env.CORS_ORIGINS ?? null,
-	});
-	logger.debug({
-		message: "Allowed CORS origins",
-		value: allowedOrigins,
-	});
-
-	// バリデーションパイプのグローバル設定
 	app.useGlobalPipes(
 		new ValidationPipe({
 			transform: true,
@@ -34,60 +30,26 @@ async function bootstrap() {
 			forbidNonWhitelisted: true,
 		}),
 	);
+	app.setGlobalPrefix("api");
 
-	// Swaggerドキュメント設定
 	const config = new DocumentBuilder()
 		.setTitle("Maine API")
 		.setDescription("Video storage and management API")
 		.setVersion("1.0")
 		.addTag("videos")
 		.build();
+	SwaggerModule.setup("api/docs", app, () =>
+		SwaggerModule.createDocument(app, config),
+	);
 
-	// プレフィックスを追加してAPIパスを統一
-	app.setGlobalPrefix("api");
-
-	const document = SwaggerModule.createDocument(app, config);
-	SwaggerModule.setup("api/docs", app, document);
-
-	// HTTPS設定（開発環境のみ）
-	const isDevelopment = process.env.NODE_ENV !== "production";
 	const port = process.env.PORT ?? 3001;
-
-	if (isDevelopment) {
-		try {
-			// 自己署名証明書を読み込み
-			const httpsOptions = {
-				key: readFileSync(join(__dirname, "..", "certs", "key.pem")),
-				cert: readFileSync(join(__dirname, "..", "certs", "cert.pem")),
-			};
-
-			await app.init();
-			const server = https.createServer(
-				httpsOptions,
-				app.getHttpAdapter().getInstance(),
-			);
-			server.listen(port);
-
-			logger.info(`Backend server running on https://localhost:${port}`);
-			logger.info(`API Documentation: https://localhost:${port}/api/docs`);
-		} catch (error) {
-			logger.error("Failed to start HTTPS server", errorToTrace(error));
-			throw error;
-		}
-	} else {
-		// 本番環境ではHTTP
-		await app.listen(port);
-		logger.info(`Backend server running on http://localhost:${port}`);
-		logger.info(`API Documentation: http://localhost:${port}/api/docs`);
-	}
+	await app.listen(port);
+	const url = `${isDevelopment ? "https" : "http"}://localhost:${port}`;
+	logger.info(`Backend server running on ${url}`);
+	logger.info(`API Documentation: ${url}/api/docs`);
 }
 
-function errorToTrace(error: unknown): string | undefined {
-	if (error instanceof Error) {
-		return error.stack;
-	}
-
-	return undefined;
-}
-
-bootstrap();
+bootstrap().catch((error: unknown) => {
+	createAppLogger("Bootstrap").error("Failed to start backend", error);
+	process.exit(1);
+});

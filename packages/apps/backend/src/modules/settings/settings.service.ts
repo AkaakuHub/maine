@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { createAppLogger } from "../../common/logger";
-import { prisma } from "../../libs/prisma";
+import { prisma } from "../../common/database/prisma.service";
 
 @Injectable()
 export class SettingsService {

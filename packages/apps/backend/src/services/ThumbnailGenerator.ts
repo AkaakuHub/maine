@@ -1,13 +1,13 @@
-import { exec } from "node:child_process";
+import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { mkdir, copyFile, unlink } from "node:fs/promises";
+import { mkdir, copyFile, stat, unlink } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { existsSync } from "node:fs";
 import { createAppLogger } from "../common/logger";
 import { FFPROBE } from "../utils/constants";
 import type { VideoMetadata } from "./FFprobeMetadataExtractor";
 
-const execAsync = promisify(exec);
+const execFileAsync = promisify(execFile);
 
 interface ThumbnailOptions {
 	seekTime?: number; // 自動計算（33%地点）を使用
@@ -59,8 +59,8 @@ export class ThumbnailGenerator {
 			// 既にサムネイルが存在する場合、ビデオファイルとの更新時刻を比較
 			if (existsSync(thumbnailPath)) {
 				const [thumbnailStat, videoStat] = await Promise.all([
-					import("node:fs/promises").then((fs) => fs.stat(thumbnailPath)),
-					import("node:fs/promises").then((fs) => fs.stat(videoFilePath)),
+					stat(thumbnailPath),
+					stat(videoFilePath),
 				]);
 
 				// サムネイルがビデオファイルより新しい場合はスキップ
@@ -91,31 +91,36 @@ export class ThumbnailGenerator {
 			const duration = existingMetadata.duration || 1; // デフォルト1秒
 			const thumbnailPosition = Math.max(1, duration * 0.33);
 
-			// 計画書の最適コマンド: シーク+キーフレーム手法でWebP生成
-			const command = [
-				"ffmpeg",
-				"-y", // 上書き許可
-				`-ss ${this.formatSeekTime(thumbnailPosition)}`, // 33%地点のシーク時間
-				`-i "${videoFilePath}"`, // 入力ファイル
-				`-vf "thumbnail=${width}"`, // キーフレーム選択とリサイズ
-				"-frames:v 1", // 1フレームのみ
-				"-f webp", // WebP形式
-				`-quality ${quality}`, // 品質設定
-				`"${thumbnailPath}"`, // 出力パス
-			].join(" ");
-
-			await execAsync(command);
-
-			// 生成されたファイルサイズを取得
-			const stat = await import("node:fs/promises").then((fs) =>
-				fs.stat(thumbnailPath),
+			await execFileAsync(
+				process.env.FFMPEG_PATH ?? "ffmpeg",
+				[
+					"-nostdin",
+					"-v",
+					"error",
+					"-y",
+					"-ss",
+					this.formatSeekTime(thumbnailPosition),
+					"-i",
+					videoFilePath,
+					"-vf",
+					`thumbnail=${width}`,
+					"-frames:v",
+					"1",
+					"-f",
+					"webp",
+					"-quality",
+					String(quality),
+					thumbnailPath,
+				],
+				{ windowsHide: true },
 			);
+			const { size } = await stat(thumbnailPath);
 
 			return {
 				success: true,
 				thumbnailPath,
 				relativePath: this.getThumbnailRelativePathById(videoMetadataId),
-				fileSize: stat.size,
+				fileSize: size,
 			};
 		} catch (error) {
 			this.logger.error(
@@ -176,7 +181,9 @@ export class ThumbnailGenerator {
 	 */
 	static async isFFmpegAvailable(): Promise<boolean> {
 		try {
-			await execAsync("ffmpeg -version");
+			await execFileAsync(process.env.FFMPEG_PATH ?? "ffmpeg", ["-version"], {
+				windowsHide: true,
+			});
 			return true;
 		} catch {
 			return false;
@@ -240,9 +247,7 @@ export class ThumbnailGenerator {
 			await copyFile(sourcePath, destinationPath);
 
 			// コピーしたファイルの情報を取得
-			const stat = await import("node:fs/promises").then((fs) =>
-				fs.stat(destinationPath),
-			);
+			const { size } = await stat(destinationPath);
 			this.logger.debug(
 				`既存webpファイルをコピー: ${sourcePath} -> ${destinationPath}`,
 			);
@@ -251,7 +256,7 @@ export class ThumbnailGenerator {
 				success: true,
 				thumbnailPath: destinationPath,
 				relativePath: this.getThumbnailRelativePathById(videoMetadataId),
-				fileSize: stat.size,
+				fileSize: size,
 			};
 		} catch (error) {
 			this.logger.error(`webpファイルのコピーに失敗: ${sourcePath}`, error);

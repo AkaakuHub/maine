@@ -1,5 +1,5 @@
 import { Injectable, type OnModuleInit } from "@nestjs/common";
-import { prisma } from "../../libs/prisma";
+import { prisma } from "../../common/database/prisma.service";
 import {
 	DEFAULT_SCAN_SETTINGS,
 	type ScanSettings,

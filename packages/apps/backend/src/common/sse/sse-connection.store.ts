@@ -63,7 +63,7 @@ const RETAINED_EVENT_TYPES: ReadonlySet<ScanProgressEvent["type"]> = new Set([
 	"scheduler_status",
 ]);
 
-export class SSEConnectionStore {
+class SSEConnectionStore {
 	private static instance: SSEConnectionStore;
 	private connections = new Map<string, SSEConnection>();
 	private lastProgressEvent: ScanProgressEvent | null = null;
@@ -191,8 +191,6 @@ export class SSEConnectionStore {
 
 export const sseStore = SSEConnectionStore.getInstance();
 
-if (typeof window === "undefined") {
-	setInterval(() => {
-		sseStore.cleanup();
-	}, SCAN.SSE_CLEANUP_INTERVAL_MS);
-}
+setInterval(() => {
+	sseStore.cleanup();
+}, SCAN.SSE_CLEANUP_INTERVAL_MS).unref();

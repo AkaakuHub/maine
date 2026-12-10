@@ -1,9 +1,10 @@
-import { exec } from "node:child_process";
-import { promisify } from "node:util";
+import { execFile } from "node:child_process";
 import { stat } from "node:fs/promises";
+import { basename } from "node:path";
+import { promisify } from "node:util";
 import { createAppLogger } from "../common/logger";
 
-const execAsync = promisify(exec);
+const execFileAsync = promisify(execFile);
 const logger = createAppLogger("FFprobeMetadataExtractor");
 
 export interface VideoMetadata {
@@ -39,7 +40,7 @@ export class FFprobeMetadataExtractor {
 				this.extractFFprobeMetadata(filePath),
 			]);
 
-			const fileName = filePath.split("/").pop() || filePath;
+			const fileName = basename(filePath);
 
 			return {
 				filePath,
@@ -52,7 +53,7 @@ export class FFprobeMetadataExtractor {
 			logger.warn(`FFprobe metadata extraction failed for: ${filePath}`, error);
 			try {
 				const fileStat = await stat(filePath);
-				const fileName = filePath.split("/").pop() || filePath;
+				const fileName = basename(filePath);
 
 				return {
 					filePath,
@@ -118,9 +119,19 @@ export class FFprobeMetadataExtractor {
 		duration: number | null;
 	}> {
 		try {
-			// 計画書の最適コマンド: ffprobe -v quiet -print_format json -show_entries format=size,duration
-			const command = `ffprobe -v quiet -print_format json -show_entries format=size,duration "${filePath}"`;
-			const { stdout } = await execAsync(command);
+			const { stdout } = await execFileAsync(
+				process.env.FFPROBE_PATH ?? "ffprobe",
+				[
+					"-v",
+					"quiet",
+					"-of",
+					"json",
+					"-show_entries",
+					"format=duration",
+					filePath,
+				],
+				{ windowsHide: true },
+			);
 
 			if (!stdout.trim()) {
 				return { duration: null };
@@ -148,7 +159,9 @@ export class FFprobeMetadataExtractor {
 	 */
 	static async isFFprobeAvailable(): Promise<boolean> {
 		try {
-			await execAsync("ffprobe -version");
+			await execFileAsync(process.env.FFPROBE_PATH ?? "ffprobe", ["-version"], {
+				windowsHide: true,
+			});
 			return true;
 		} catch {
 			return false;

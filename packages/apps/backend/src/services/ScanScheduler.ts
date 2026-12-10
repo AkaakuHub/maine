@@ -130,15 +130,6 @@ export class ScanScheduler {
 			return;
 		}
 
-		// ビルド時は初期化をスキップ
-		const isBuildTime =
-			process.env.NEXT_PHASE === "phase-production-build" ||
-			process.env.NEXT_PHASE === "PHASE_PRODUCTION_BUILD";
-
-		if (isBuildTime) {
-			return;
-		}
-
 		const loadedSettings = await this.persistenceService.loadSettings();
 		this.settings = loadedSettings;
 

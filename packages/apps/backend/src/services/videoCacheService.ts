@@ -1,7 +1,7 @@
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import { randomUUID } from "node:crypto";
-import { prisma } from "../libs/prisma";
+import { prisma } from "../common/database/prisma.service";
 import type { Prisma } from "@prisma/client";
 import {
 	normalizePath,

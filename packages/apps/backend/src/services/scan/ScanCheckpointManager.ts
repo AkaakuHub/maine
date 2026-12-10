@@ -1,4 +1,4 @@
-import { prisma } from "../../libs/prisma";
+import { prisma } from "../../common/database/prisma.service";
 import { createAppLogger } from "../../common/logger";
 import { SCAN } from "../../utils/constants";
 

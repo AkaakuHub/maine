@@ -2,7 +2,7 @@
  * スキャンスケジュール設定の永続化サービス
  * DB操作とTypeScript型の相互変換を管理
  */
-import { prisma } from "../libs/prisma";
+import { prisma } from "../common/database/prisma.service";
 import {
 	type ScanScheduleSettings,
 	DEFAULT_SCHEDULE_SETTINGS,
