@@ -6,6 +6,11 @@ engineStrict: true
 
 overrides:
   vite: npm:@voidzero-dev/vite-plus-core@8.4.2000
+  "jws@>=3 <3.2.3": 3.2.3
+  "@prisma/config>deepmerge-ts": 8.0.0
+  "@prisma/config>effect": 3.22.1
+  "@swc/cli>minimatch": 11.0.12
+  "@voidzero-dev/vite-plus-core>terser": 5.51.4
 
 onlyBuiltDependencies:
   - "@nestjs/core"

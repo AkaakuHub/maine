@@ -25,11 +25,11 @@
 		"typecheck": "pnpm -r --if-present typecheck"
 	},
 	"devDependencies": {
-		"@commitlint/cli": "^19.8.1",
-		"@commitlint/config-conventional": "^19.8.1",
-		"concurrently": "^9.2.1",
+		"@commitlint/cli": "^21.3.0",
+		"@commitlint/config-conventional": "^21.3.0",
+		"concurrently": "^10.1.0",
 		"knip": "^6.55.0",
-		"lefthook": "^1.11.13",
+		"lefthook": "^2.3.2",
 		"oxfmt": "0.82.0",
 		"oxlint": "1.97.0",
 		"typescript": "7.0.2",
