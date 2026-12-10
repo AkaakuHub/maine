@@ -25,7 +25,15 @@ export class SearchVideosDto {
 
 	@IsString()
 	@IsOptional()
-	@IsEnum(["title", "fileName", "createdAt", "updatedAt", "duration"])
+	@IsEnum([
+		"title",
+		"fileName",
+		"createdAt",
+		"updatedAt",
+		"duration",
+		"year",
+		"episode",
+	])
 	sortBy?: string;
 
 	@IsString()

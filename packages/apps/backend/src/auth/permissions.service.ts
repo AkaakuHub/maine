@@ -26,38 +26,67 @@ export class PermissionsService {
 		userId: string,
 		directoryPath: string,
 	): Promise<boolean> {
-		// 管理者は全てのディレクトリにアクセス可能
+		const readable = await this.getReadableDirectories(userId, [directoryPath]);
+		return readable.has(directoryPath);
+	}
+
+	async getReadableFilePaths(
+		userId: string,
+		filePaths: string[],
+	): Promise<Set<string>> {
+		const directories = new Map(
+			filePaths.map((filePath) => [
+				filePath,
+				this.getDirectoryPathFromFilePath(filePath),
+			]),
+		);
+		const readable = await this.getReadableDirectories(userId, [
+			...new Set(directories.values()),
+		]);
+		return new Set(
+			filePaths.filter((filePath) => {
+				const directory = directories.get(filePath);
+				return directory !== undefined && readable.has(directory);
+			}),
+		);
+	}
+
+	private async getReadableDirectories(
+		userId: string,
+		directories: string[],
+	): Promise<Set<string>> {
+		if (directories.length === 0) return new Set();
+
 		const user = await this.prisma.user.findUnique({
 			where: { id: userId },
 			select: { role: true },
 		});
 
 		if (user?.role === "ADMIN") {
-			return true;
+			return new Set(directories);
 		}
 
-		// ユーザーの権限をチェック - 動画のディレクトリが権限のあるディレクトリ配下にあるかチェック
-		const permission = await this.prisma.permission.findFirst({
+		const candidates = directories.map((directory) => [
+			directory,
+			...this.getParentDirectories(directory),
+		]);
+		const permissions = await this.prisma.permission.findMany({
 			where: {
 				userId,
 				canRead: true,
-				directoryPath: {
-					in: [
-						// 完全一致
-						directoryPath,
-						// 親ディレクトリを全てチェック
-						...this.getParentDirectories(directoryPath),
-					],
-				},
+				directoryPath: { in: [...new Set(candidates.flat())] },
 			},
+			select: { directoryPath: true },
 		});
 
-		// 権限が見つかった場合はOK
-		if (permission) {
-			return true;
-		}
-
-		return false;
+		const granted = new Set(
+			permissions.map((permission) => permission.directoryPath),
+		);
+		return new Set(
+			candidates
+				.filter((paths) => paths.some((path) => granted.has(path)))
+				.map(([directory]) => directory),
+		);
 	}
 
 	/**
@@ -71,7 +100,9 @@ export class PermissionsService {
 		let currentPath = directoryPath;
 
 		while (currentPath !== rootPath) {
-			currentPath = pathModule.dirname(currentPath);
+			const parent = pathModule.dirname(currentPath);
+			if (parent === currentPath) break;
+			currentPath = parent;
 			parents.push(currentPath);
 		}
 

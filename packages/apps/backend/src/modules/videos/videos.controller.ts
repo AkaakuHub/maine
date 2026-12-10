@@ -64,26 +64,6 @@ export class VideosController {
 				},
 			);
 
-			if (searchResult.videos.length === 0) {
-				this.logger.debug(
-					`No videos found for search query: "${query.search}", returning empty result`,
-				);
-				const page = query.page || 1;
-				const limit = query.limit || 20;
-				return {
-					success: true,
-					videos: [],
-					totalFound: 0,
-					message: "動画が見つかりませんでした",
-					pagination: {
-						page,
-						limit,
-						total: 0,
-						totalPages: 0,
-					},
-				};
-			}
-
 			if (!searchResult.success) {
 				this.logger.error(
 					`Search failed: ${searchResult.message}`,
@@ -95,18 +75,14 @@ export class VideosController {
 				});
 			}
 
-			// 各動画に対して権限チェックを行う
-			const accessibleVideos: VideoData[] = [];
-			for (const video of searchResult.videos) {
-				const hasAccess = await this.permissionsService.checkFileAccess(
+			const readableFilePaths =
+				await this.permissionsService.getReadableFilePaths(
 					userId,
-					video.filePath,
+					searchResult.videos.map((video) => video.filePath),
 				);
-
-				if (hasAccess) {
-					accessibleVideos.push(video);
-				}
-			}
+			const accessibleVideos = searchResult.videos.filter((video) =>
+				readableFilePaths.has(video.filePath),
+			);
 
 			// 完全マッチが要求された場合は、アクセス可能な動画の中からさらにフィルタリング
 			if (query.exactMatch && query.search) {
@@ -121,7 +97,10 @@ export class VideosController {
 
 				return {
 					...searchResult,
-					videos: filteredVideos,
+					videos: await this.videosService.addWatchProgress(
+						userId,
+						filteredVideos,
+					),
 					totalFound: filteredVideos.length,
 					message: `${filteredVideos.length}件の動画が見つかりました`,
 					pagination: {
@@ -136,7 +115,10 @@ export class VideosController {
 			// 権限チェック済みの動画を返す
 			return {
 				...searchResult,
-				videos: accessibleVideos,
+				videos: await this.videosService.addWatchProgress(
+					userId,
+					accessibleVideos,
+				),
 				totalFound: accessibleVideos.length,
 				message: `${accessibleVideos.length}件の動画が見つかりました`,
 			};

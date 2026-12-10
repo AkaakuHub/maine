@@ -21,6 +21,7 @@ export interface VideoData {
 	metadataExtractedAt: Date | null;
 	playlistId?: string | null; // プレイリストID
 	playlistName?: string | null; // プレイリスト名
+	watchProgress?: number;
 }
 
 interface ContinueWatchingVideo extends VideoData {
@@ -34,6 +35,28 @@ export class VideosService {
 	private readonly logger = createAppLogger(VideosService.name);
 
 	constructor(private readonly prisma: PrismaService) {}
+
+	async addWatchProgress(
+		userId: string,
+		videos: VideoData[],
+	): Promise<VideoData[]> {
+		if (videos.length === 0) return videos;
+
+		const progress = await this.prisma.videoProgress.findMany({
+			where: {
+				userId,
+				filePath: { in: videos.map((video) => video.filePath) },
+			},
+			select: { filePath: true, watchProgress: true },
+		});
+		const progressByPath = new Map(
+			progress.map((entry) => [entry.filePath, entry.watchProgress]),
+		);
+		return videos.map((video) => ({
+			...video,
+			watchProgress: progressByPath.get(video.filePath) ?? 0,
+		}));
+	}
 
 	async getVideoByIdForApi(id: string) {
 		try {
@@ -134,10 +157,17 @@ export class VideosService {
 				case "duration":
 					orderBy.push({ duration: sortOrder });
 					break;
+				case "year":
+					orderBy.push({ year: sortOrder });
+					break;
+				case "episode":
+					orderBy.push({ episode: sortOrder });
+					break;
 				default:
 					orderBy.push({ title: "asc" });
 			}
 			orderBy.push({ scannedAt: "desc" }); // 二番目のソート条件
+			orderBy.push({ id: "asc" });
 
 			// ページネーション
 			const page = options?.page || 1;
