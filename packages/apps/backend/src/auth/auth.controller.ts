@@ -131,37 +131,4 @@ export class AuthController {
 			user: req.user,
 		};
 	}
-
-	@Get("check-user-exists")
-	@Public()
-	async checkUserExists(
-		@Request() req: { headers: { authorization?: string } },
-	) {
-		const authHeader = req.headers.authorization;
-		if (!authHeader || !authHeader.startsWith("Bearer ")) {
-			return {
-				exists: false,
-				userId: null,
-			};
-		}
-
-		try {
-			const token = authHeader.substring(7);
-			const decoded = JSON.parse(
-				Buffer.from(token.split(".")[1], "base64").toString(),
-			);
-			const userId = decoded.sub;
-			const userExists = await this.authService.checkUserExists(userId);
-
-			return {
-				exists: userExists,
-				userId: userId,
-			};
-		} catch {
-			return {
-				exists: false,
-				userId: null,
-			};
-		}
-	}
 }

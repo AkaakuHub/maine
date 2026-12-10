@@ -289,23 +289,6 @@ export const AuthAPI = {
 		return response.json();
 	},
 
-	// ユーザー存在チェックAPI
-	async checkUserExists(): Promise<{
-		exists: boolean;
-		userId: string;
-	}> {
-		const response = await fetch(createApiUrl("auth/check-user-exists"), {
-			credentials: "include",
-			headers: this.getAuthHeaders(),
-		});
-
-		if (!response.ok) {
-			throw new Error("ユーザー存在チェックに失敗しました");
-		}
-
-		return response.json();
-	},
-
 	async requestChallenge(username: string): Promise<LoginChallenge> {
 		return requestLoginChallenge(username);
 	},

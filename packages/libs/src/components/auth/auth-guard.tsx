@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AuthAPI } from "../../api/auth";
 import { useAuthStore } from "../../stores/auth-store";
-import { useUserExistCheck } from "../../hooks/use-user-exist-check";
 
 interface AuthGuardProps {
 	children: React.ReactNode;
@@ -21,7 +20,6 @@ export function AuthGuard({
 	onRedirect,
 }: AuthGuardProps) {
 	const { isAuthenticated, isLoading, checkAuth, user } = useAuthStore();
-	const { isCheckingUserExists } = useUserExistCheck();
 	const [isChecking, setIsChecking] = useState(true);
 	const hasCheckedRef = useRef(false);
 
@@ -68,7 +66,7 @@ export function AuthGuard({
 	]);
 
 	// ローディング中
-	if (isLoading || isChecking || isCheckingUserExists) {
+	if (isLoading || isChecking) {
 		return (
 			<div className="min-h-screen bg-surface-variant flex items-center justify-center">
 				<div className="text-center">
