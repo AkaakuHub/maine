@@ -21,6 +21,8 @@
 	--color-text-secondary: #475569;
 	--color-text-muted: #64748b;
 	--color-text-inverse: #ffffff;
+	--color-text-on-media: #ffffff;
+	--color-media-label: #171717;
 
 	--color-border: #e2e8f0;
 	--color-border-muted: #f1f5f9;
@@ -247,4 +249,24 @@ html {
 	cursor: pointer;
 	border: 2px solid white;
 	box-shadow: 0 2px 6px rgba(216, 28, 47, 0.4);
+}
+
+@utility app-container {
+	@apply mx-auto w-full max-w-screen-2xl px-4 sm:px-8 lg:px-12;
+}
+
+@utility app-panel {
+	@apply min-w-0 rounded-2xl border border-border bg-surface p-4 sm:p-6;
+}
+
+@utility app-heading {
+	@apply text-3xl font-bold tracking-tight text-text sm:text-4xl;
+}
+
+@utility app-center {
+	@apply grid min-h-dvh place-items-center bg-surface-variant px-4 py-8;
+}
+
+@utility app-link {
+	@apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium text-text-secondary hover:bg-surface-hover hover:text-text focus-visible:outline-2 focus-visible:outline-border-focus;
 }

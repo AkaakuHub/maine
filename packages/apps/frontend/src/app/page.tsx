@@ -25,7 +25,6 @@ const HomeContent = () => {
 		searchQuery,
 		sortBy,
 		sortOrder,
-		setIsComposing,
 		setSearchTerm,
 		handleSearch,
 		handleClearSearch,
@@ -140,68 +139,58 @@ const HomeContent = () => {
 	} = useVideos(isInitialized ? requestPath : null);
 
 	return (
-		<main className="min-h-screen bg-surface-variant">
-			{/* ヘッダーセクション */}
-			<div className="bg-surface border-b border-border">
-				<div className="container mx-auto px-6 py-6">
-					<HeaderSection
-						viewMode={viewMode}
-						onShowSettings={handleShowSettings}
-						onViewModeChange={setViewMode}
-						onScanNavigate={() => navigate("/scan")}
-						onNavigate={navigate}
+		<>
+			<HeaderSection
+				onShowSettings={handleShowSettings}
+				onNavigate={navigate}
+			/>
+			<main className="app-container min-h-[calc(100dvh-4rem)] space-y-5 py-6 sm:space-y-6 sm:py-10">
+				<h1 className="app-heading">ライブラリ</h1>
+				<TabNavigation
+					activeTab={activeTab}
+					onTabChange={handleSwitchTab}
+					viewMode={viewMode}
+					onViewModeChange={setViewMode}
+				/>
+
+				{activeTab === "streaming" && (
+					<SearchSection
+						searchTerm={searchTerm}
+						sortBy={sortBy}
+						sortOrder={sortOrder}
+						onSearchTermChange={setSearchTerm}
+						onSearch={handleSearch}
+						onClearSearch={handleClearSearch}
+						onSortByChange={setSortBy}
+						onSortOrderToggle={toggleSortOrder}
+						videosLoading={loading}
+						total={pagination.total}
 					/>
+				)}
 
-					<TabNavigation activeTab={activeTab} onTabChange={handleSwitchTab} />
-
-					{activeTab === "streaming" && (
-						<SearchSection
-							searchTerm={searchTerm}
-							sortBy={sortBy}
-							sortOrder={sortOrder}
-							onSearchTermChange={setSearchTerm}
-							onSetIsComposing={setIsComposing}
-							onSearch={handleSearch}
-							onClearSearch={handleClearSearch}
-							onSortByChange={setSortBy}
-							onSortOrderToggle={toggleSortOrder}
-							videosLoading={loading}
-							videos={videos}
-							pagination={pagination}
-						/>
-					)}
-				</div>
-			</div>
-
-			{error ? (
-				<div className="container mx-auto px-6 py-6">
+				{error ? (
 					<EmptyState
 						type="loading-error"
 						errorMessage={error}
 						onRetry={refetch}
 					/>
-				</div>
-			) : activeTab === "continue" && videos.length === 0 && !loading ? (
-				<div className="container mx-auto px-6 py-6">
+				) : activeTab === "continue" && videos.length === 0 && !loading ? (
 					<EmptyState type="continue-empty" />
-				</div>
-			) : (
-				<VideoContent
-					viewMode={viewMode}
-					videos={videos}
-					videosLoading={loading}
-					searchQuery={activeTab === "streaming" ? searchQuery : ""}
-					pagination={pagination}
-					hasNextPage={hasNextPage}
-					isFetchingNextPage={isFetchingNextPage}
-					onLoadNextPage={loadNextPage}
-					onPlay={handlePlayVideo}
-				/>
-			)}
-
-			{/* 設定モーダル */}
+				) : (
+					<VideoContent
+						viewMode={viewMode}
+						videos={videos}
+						videosLoading={loading}
+						searchQuery={activeTab === "streaming" ? searchQuery : ""}
+						hasNextPage={hasNextPage}
+						isFetchingNextPage={isFetchingNextPage}
+						onLoadNextPage={loadNextPage}
+						onPlay={handlePlayVideo}
+					/>
+				)}
+			</main>
 			<SettingsModal isOpen={showSettings} onClose={handleCloseSettings} />
-		</main>
+		</>
 	);
 };
 

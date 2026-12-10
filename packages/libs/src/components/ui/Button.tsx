@@ -22,16 +22,17 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 		ref,
 	) => {
 		const baseClasses =
-			"inline-flex items-center justify-center font-medium rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed";
+			"inline-flex items-center justify-center font-medium rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-surface disabled:opacity-50 disabled:cursor-not-allowed";
 
 		const variantClasses = {
 			primary:
 				"bg-primary text-text-inverse hover:bg-primary/90 focus:ring-border-focus",
 			secondary:
-				"bg-secondary text-secondary-foreground hover:bg-secondary/80 focus:ring-secondary",
+				"border border-border bg-surface text-text hover:bg-surface-hover focus:ring-border-focus",
 			danger:
-				"bg-destructive text-destructive-foreground hover:bg-destructive/90 focus:ring-destructive",
-			ghost: "text-foreground hover:bg-primary/10 focus:ring-border-focus",
+				"border border-error/40 bg-error-bg text-text hover:border-error focus:ring-error",
+			ghost:
+				"text-text-secondary hover:bg-surface-hover hover:text-text focus:ring-border-focus",
 		};
 
 		const sizeClasses = {

@@ -9,7 +9,6 @@ interface AppStateStore {
 	// 検索状態
 	searchTerm: string;
 	searchQuery: string;
-	isComposing: boolean;
 	sortBy: SortBy;
 	sortOrder: SortOrder;
 
@@ -30,7 +29,6 @@ interface AppStateStore {
 	// Actions
 	setSearchTerm: (term: string) => void;
 	setSearchQuery: (query: string) => void;
-	setIsComposing: (composing: boolean) => void;
 	setSortBy: (sortBy: SortBy) => void;
 	setSortOrder: (sortOrder: SortOrder) => void;
 	setViewMode: (mode: ViewMode) => void;
@@ -58,7 +56,6 @@ export const useAppStateStore = create<AppStateStore>((set, get) => ({
 	// Initial state
 	searchTerm: "",
 	searchQuery: "",
-	isComposing: false,
 	sortBy: "title",
 	sortOrder: "asc",
 	viewMode: "grid",
@@ -71,7 +68,6 @@ export const useAppStateStore = create<AppStateStore>((set, get) => ({
 	// Basic setters
 	setSearchTerm: (term) => set({ searchTerm: term }),
 	setSearchQuery: (query) => set({ searchQuery: query }),
-	setIsComposing: (composing) => set({ isComposing: composing }),
 	setSortBy: (sortBy) => {
 		set({ sortBy, currentPage: 1 });
 	},

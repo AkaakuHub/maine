@@ -12,30 +12,19 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Button from "../../components/ui/Button";
 import { Input } from "../../components/ui/Input";
 import type { SortBy, SortOrder } from "../../stores/appStateStore";
-import type { VideoFileData } from "../../type";
 import { useRecentSearches } from "./useRecentSearches";
-
-interface PaginationData {
-	total: number;
-	page: number;
-	totalPages: number;
-	limit: number;
-}
 
 interface SearchSectionProps {
 	searchTerm: string;
 	sortBy: SortBy;
 	sortOrder: SortOrder;
 	onSearchTermChange: (term: string) => void;
-	onSetIsComposing: (composing: boolean) => void;
 	onSearch: () => void;
 	onClearSearch: () => void;
 	onSortByChange: (sortBy: SortBy) => void;
 	onSortOrderToggle: () => void;
-	// Status Indicator props
 	videosLoading: boolean;
-	videos: VideoFileData[];
-	pagination: PaginationData;
+	total: number;
 }
 
 export function SearchSection({
@@ -43,14 +32,12 @@ export function SearchSection({
 	sortBy,
 	sortOrder,
 	onSearchTermChange,
-	onSetIsComposing,
 	onSearch,
 	onClearSearch,
 	onSortByChange,
 	onSortOrderToggle,
 	videosLoading,
-	videos,
-	pagination,
+	total,
 }: SearchSectionProps) {
 	const containerRef = useRef<HTMLDivElement>(null);
 	const inputRef = useRef<HTMLInputElement>(null);
@@ -59,6 +46,8 @@ export function SearchSection({
 		useRecentSearches();
 
 	useEffect(() => {
+		if (!isSuggestionsOpen) return;
+
 		const handlePointerDown = (event: PointerEvent) => {
 			if (
 				containerRef.current &&
@@ -72,7 +61,7 @@ export function SearchSection({
 		return () => {
 			document.removeEventListener("pointerdown", handlePointerDown);
 		};
-	}, []);
+	}, [isSuggestionsOpen]);
 
 	const filteredSearches = useMemo(() => {
 		const normalizedSearchTerm = searchTerm.trim().toLowerCase();
@@ -102,15 +91,27 @@ export function SearchSection({
 	};
 
 	return (
-		<div className="container mx-auto px-6">
-			{/* 検索・フィルターセクション（ストリーミングタブのみ） */}
-			<div className="rounded-2xl border border-border bg-surface px-4 py-4 shadow-sm sm:px-5">
-				<div className="flex flex-col gap-4 lg:flex-row lg:items-center">
-					{/* 検索入力 */}
-					<div className="relative z-20 flex-1" ref={containerRef}>
+		<div role="search" aria-label="動画を検索">
+			<div className="space-y-3">
+				<div className="flex flex-col gap-3 md:flex-row md:items-center">
+					<div
+						className="relative z-20 flex-1"
+						ref={containerRef}
+						onBlur={(event) => {
+							if (!event.currentTarget.contains(event.relatedTarget))
+								setIsSuggestionsOpen(false);
+						}}
+						onKeyDown={(event) => {
+							if (event.key === "Escape" && isSuggestionsOpen) {
+								inputRef.current?.focus();
+								setIsSuggestionsOpen(false);
+							}
+						}}
+					>
 						<Input
 							ref={inputRef}
-							placeholder="動画タイトルやファイル名で検索..."
+							placeholder="タイトル、ファイル名"
+							aria-label="タイトルまたはファイル名"
 							value={searchTerm}
 							onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
 								onSearchTermChange(e.target.value)
@@ -119,30 +120,38 @@ export function SearchSection({
 								setIsSuggestionsOpen(true);
 							}}
 							onKeyDown={(event) => {
-								if (event.key === "Escape") {
-									setIsSuggestionsOpen(false);
+								if (
+									event.key === "Enter" &&
+									!event.nativeEvent.isComposing &&
+									event.keyCode !== 229
+								) {
+									event.preventDefault();
+									handleSearchSubmit();
 								}
 							}}
-							onCompositionStart={() => onSetIsComposing(true)}
-							onCompositionEnd={() => onSetIsComposing(false)}
 							variant="search"
 							leftIcon={<Search className="h-5 w-5" />}
-							className="rounded-xl border-0 bg-surface-elevated shadow-sm"
+							className="h-12 pr-28 focus-visible:border-border-focus focus-visible:ring-1 focus-visible:ring-border-focus"
 							rightContent={
 								<>
 									{searchTerm && (
 										<button
 											type="button"
-											onClick={onClearSearch}
+											onClick={() => {
+												onClearSearch();
+												inputRef.current?.focus();
+											}}
+											aria-label="検索をクリア"
 											className="rounded-lg p-1 text-text-secondary transition-colors hover:bg-surface hover:text-text"
 										>
 											<X className="h-4 w-4" />
 										</button>
 									)}
 									<Button
+										type="button"
 										onClick={handleSearchSubmit}
 										size="sm"
-										className="h-9 rounded-lg px-4 shadow-sm"
+										className="h-9 px-4"
 									>
 										検索
 									</Button>
@@ -196,12 +205,12 @@ export function SearchSection({
 						) : null}
 					</div>
 
-					{/* フィルター・ソートコントロール */}
 					<div className="flex gap-3">
 						<select
+							aria-label="並べ替え"
 							value={sortBy}
 							onChange={(e) => onSortByChange(e.target.value as SortBy)}
-							className="rounded-xl border border-border bg-surface-elevated px-3 py-2.5 text-sm text-text shadow-sm transition-all duration-200 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary"
+							className="h-12 min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 text-sm text-text focus-visible:outline-2 focus-visible:outline-border-focus md:flex-none"
 						>
 							<option value="title">タイトル順</option>
 							<option value="year">年度順</option>
@@ -209,10 +218,16 @@ export function SearchSection({
 							<option value="createdAt">作成日順</option>
 						</select>
 
-						<button
+						<Button
 							type="button"
+							variant="secondary"
 							onClick={onSortOrderToggle}
-							className="flex items-center justify-center rounded-xl border border-border bg-surface-elevated px-3 py-2.5 text-text shadow-sm transition-all duration-200 hover:bg-surface"
+							className="size-12 p-0"
+							aria-label={
+								sortOrder === "asc"
+									? "昇順。降順に切り替える"
+									: "降順。昇順に切り替える"
+							}
 							title={sortOrder === "asc" ? "昇順" : "降順"}
 						>
 							{sortOrder === "asc" ? (
@@ -220,27 +235,22 @@ export function SearchSection({
 							) : (
 								<SortDesc className="h-4 w-4" />
 							)}
-						</button>
+						</Button>
 					</div>
 				</div>
 
-				{/* Status Indicator */}
-				<div className="mt-4 flex items-center justify-between gap-3 border-t border-border pt-3">
-					<div className="flex items-center gap-2 text-sm text-text-secondary">
-						{videosLoading && (
-							<Loader2 className="w-4 h-4 animate-spin text-primary" />
-						)}
-						<span>
-							{videos.length === 0
-								? "動画が見つかりません"
-								: pagination.total === 0 || videos.length === pagination.total
-									? `${videos.length} 動画を表示中`
-									: `${videos.length} / ${pagination.total} 動画を表示中`}
-						</span>
-					</div>
-					<div className="rounded-full bg-surface-elevated px-3 py-1 text-xs font-medium text-text-secondary">
-						page {pagination.page} / {Math.max(1, pagination.totalPages)}
-					</div>
+				<div
+					role="status"
+					className="flex min-h-5 items-center gap-2 text-sm text-text-secondary"
+				>
+					{videosLoading ? (
+						<>
+							<Loader2 aria-hidden="true" className="size-4 animate-spin" />
+							検索中
+						</>
+					) : (
+						<span>{total.toLocaleString("ja-JP")}件</span>
+					)}
 				</div>
 			</div>
 		</div>

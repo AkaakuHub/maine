@@ -3,26 +3,17 @@ import { useEffect, useMemo, useState } from "react";
 import { Virtuoso } from "react-virtuoso";
 import VideoCard from "../../components/VideoCard";
 import { VideoListItem } from "../../components/VideoList";
-import { cn } from "../../libs/utils";
 import type { ViewMode } from "../../stores/appStateStore";
 import type { VideoFileData } from "../../type";
 import { INFINITE_SCROLL } from "../../utils/constants";
 import { EmptyState } from "../EmptyState";
 import { LoadingState } from "../LoadingState";
 
-interface PaginationData {
-	total: number;
-	page: number;
-	totalPages: number;
-	limit: number;
-}
-
 interface VideoContentProps {
 	viewMode: ViewMode;
 	videos: VideoFileData[];
 	videosLoading: boolean;
 	searchQuery: string;
-	pagination: PaginationData;
 	hasNextPage: boolean;
 	isFetchingNextPage: boolean;
 	onLoadNextPage: () => Promise<void>;
@@ -57,7 +48,6 @@ export function VideoContent({
 	videos,
 	videosLoading,
 	searchQuery,
-	pagination,
 	hasNextPage,
 	isFetchingNextPage,
 	onLoadNextPage,
@@ -83,7 +73,7 @@ export function VideoContent({
 	}, []);
 
 	const gridRows = useMemo(
-		() => createGridRows(videos, Math.max(1, gridColumns)),
+		() => createGridRows(videos, gridColumns),
 		[videos, gridColumns],
 	);
 
@@ -93,7 +83,7 @@ export function VideoContent({
 
 	if (videos.length === 0 && searchQuery) {
 		return (
-			<div className="container mx-auto px-6 py-6">
+			<div className="py-6">
 				<EmptyState type="no-search-results" searchTerm={searchQuery} />
 			</div>
 		);
@@ -101,7 +91,7 @@ export function VideoContent({
 
 	if (videos.length === 0 && !videosLoading) {
 		return (
-			<div className="container mx-auto px-6 py-6">
+			<div className="py-6">
 				<EmptyState type="no-videos" />
 			</div>
 		);
@@ -113,75 +103,50 @@ export function VideoContent({
 		}
 	};
 
-	const Footer = () => {
-		if (isFetchingNextPage) {
-			return (
-				<div className="container mx-auto px-6 py-6">
-					<div className="flex items-center justify-center gap-2 text-text-secondary">
-						<Loader2 className="h-4 w-4 animate-spin" />
-						<span className="text-sm">読み込み中...</span>
-					</div>
-				</div>
-			);
-		}
-
-		if (!hasNextPage && pagination.total > 0) {
-			return (
-				<div className="container mx-auto px-6 pb-8">
-					<p className="text-center text-sm text-text-secondary">
-						全 {pagination.total} 件を表示しました
-					</p>
-				</div>
-			);
-		}
-
-		return <div className="h-6" />;
-	};
-
-	if (viewMode === "grid") {
-		return (
-			<div className="pb-6">
+	return (
+		<section aria-label="動画" className="pb-4">
+			{viewMode === "grid" ? (
 				<Virtuoso
 					useWindowScroll
 					data={gridRows}
 					endReached={handleEndReached}
 					increaseViewportBy={INFINITE_SCROLL.GRID_OVERSCAN}
-					components={{ Footer }}
-					itemContent={(rowIndex, rowVideos) => (
-						<div className="container mx-auto px-6">
-							<div
-								className={cn(rowIndex === 0 ? "pt-6" : "", "pb-6 grid gap-6")}
-								style={{
-									gridTemplateColumns: `repeat(${Math.max(1, gridColumns)}, minmax(0, 1fr))`,
-								}}
-							>
-								{rowVideos.map((video) => (
-									<VideoCard key={video.id} video={video} onPlay={onPlay} />
-								))}
-							</div>
+					itemContent={(...[, rowVideos]) => (
+						<div
+							className="grid gap-3 pb-4 sm:gap-5 sm:pb-5"
+							style={{
+								gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))`,
+							}}
+						>
+							{rowVideos.map((video) => (
+								<VideoCard key={video.id} video={video} onPlay={onPlay} />
+							))}
 						</div>
 					)}
 				/>
-			</div>
-		);
-	}
-
-	return (
-		<div className="pb-6">
-			<Virtuoso
-				useWindowScroll
-				data={videos}
-				endReached={handleEndReached}
-				increaseViewportBy={INFINITE_SCROLL.LIST_OVERSCAN}
-				components={{ Footer }}
-				itemContent={(index, video) => (
-					<div className="container mx-auto px-6">
-						<div className={cn(index === 0 ? "pt-6" : "", "pb-3")}>
+			) : (
+				<Virtuoso
+					useWindowScroll
+					data={videos}
+					computeItemKey={(...[, video]) => video.id}
+					endReached={handleEndReached}
+					increaseViewportBy={INFINITE_SCROLL.LIST_OVERSCAN}
+					itemContent={(...[, video]) => (
+						<div className="pb-2">
 							<VideoListItem video={video} onPlay={onPlay} />
 						</div>
-					</div>
-				)}
-			/>
-		</div>
+					)}
+				/>
+			)}
+			{isFetchingNextPage && (
+				<div
+					role="status"
+					className="flex items-center justify-center gap-2 py-4 text-sm text-text-secondary"
+				>
+					<Loader2 className="size-4 animate-spin" aria-hidden="true" />
+					読み込み中...
+				</div>
+			)}
+		</section>
 	);
 }

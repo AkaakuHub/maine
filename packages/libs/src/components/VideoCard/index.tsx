@@ -21,68 +21,48 @@ const VideoCard = ({ video, className, onPlay }: VideoCardProps) => {
 		return parseVideoFileName(fileName);
 	}, [video.filePath]);
 
-	// 再生処理
-	const handlePlayClick = (e: React.MouseEvent) => {
-		e.preventDefault();
-		e.stopPropagation();
-		onPlay?.(video.id);
-	};
-
 	return (
 		<div
 			className={cn(
-				"group relative overflow-hidden rounded-2xl border border-border bg-surface transition-all duration-300 ease-out",
-				"shadow-sm hover:z-10 hover:border-primary/30 hover:bg-surface-elevated hover:shadow-xl",
+				"group relative overflow-hidden rounded-xl border border-border bg-surface transition-colors hover:border-primary/50",
 				className,
 			)}
 		>
 			<button
 				type="button"
-				onClick={handlePlayClick}
-				className="block cursor-pointer w-full text-left border-0 bg-transparent p-0"
-			>
+				onClick={() => onPlay?.(video.id)}
+				aria-label={parsedInfo.cleanTitle || video.title}
+				className="absolute inset-0 z-10 w-full cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:-outline-offset-2"
+			/>
+			<div>
 				{/* サムネイル */}
 				<div className="relative aspect-video overflow-hidden bg-surface-variant">
 					{video.thumbnailPath ? (
 						<img
 							src={createApiUrl(`/thumbnails/${video.thumbnailPath}`)}
-							alt={video.title}
+							alt=""
 							crossOrigin="use-credentials"
 							className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
 							loading="lazy"
+							decoding="async"
 						/>
 					) : (
-						// フォールバック: 装飾的なグリッド
-						<div className="absolute inset-0">
-							<div className="absolute inset-0 opacity-10">
-								<div
-									className="w-full h-full"
-									style={{
-										backgroundImage:
-											"linear-gradient(rgba(255,255,255,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.1) 1px, transparent 1px)",
-										backgroundSize: "20px 20px",
-									}}
-								/>
-							</div>
-							<div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-								<ImageOff className="h-8 w-8 text-text-secondary opacity-70" />
-							</div>
+						<div className="grid h-full place-items-center text-text-muted">
+							<ImageOff className="size-7" aria-hidden="true" />
 						</div>
 					)}
 					{/* エピソード番号 */}
 					{video.episode && (
 						<div className="absolute left-3 top-3">
-							<div className="rounded-md border border-border/40 bg-surface/85 px-2 backdrop-blur-sm">
-								<span className="text-text text-xs font-semibold">
-									{video.episode}話
-								</span>
+							<div className="rounded-md bg-media-label/90 px-2 text-text-on-media">
+								<span className="text-xs font-semibold">{video.episode}話</span>
 							</div>
 						</div>
 					)}
 					{/* 動画時間 */}
 					{video.duration && (
 						<div className="absolute bottom-3 right-3">
-							<div className="rounded-md border border-border/40 bg-surface/85 px-2 py-1 text-xs font-medium text-text backdrop-blur-sm">
+							<div className="rounded-md bg-media-label/90 px-2 py-1 text-xs font-medium text-text-on-media">
 								{formatDuration(video.duration)}
 							</div>
 						</div>
@@ -91,7 +71,7 @@ const VideoCard = ({ video, className, onPlay }: VideoCardProps) => {
 					{watchProgress > 0 && (
 						<div className="absolute bottom-0 left-0 right-0 h-1 bg-surface-elevated/90">
 							<div
-								className="h-full bg-error transition-all duration-300"
+								className="h-full bg-primary"
 								style={{
 									width: `${Math.min(100, Math.max(0, watchProgress))}%`,
 								}}
@@ -101,14 +81,14 @@ const VideoCard = ({ video, className, onPlay }: VideoCardProps) => {
 				</div>
 
 				{/* コンテンツ */}
-				<div className="border-t border-border bg-surface px-4 py-4">
-					<h3 className="mb-3 line-clamp-2 text-base font-bold leading-tight text-text">
+				<div className="space-y-2 px-3 py-3 sm:px-4">
+					<h3 className="line-clamp-2 break-all text-sm font-semibold leading-snug sm:text-base text-text">
 						{parsedInfo.cleanTitle || video.title}
 					</h3>
 
 					{/* 放送局情報 */}
 					{parsedInfo.broadcastStation && (
-						<div className="mb-3 flex items-center gap-2">
+						<div className="flex flex-wrap items-center gap-2">
 							<div className="flex items-center gap-1">
 								<div className="flex h-6 w-6 items-center justify-center rounded-full bg-surface-elevated">
 									<Radio className="h-3 w-3 text-text-secondary" />
@@ -148,11 +128,11 @@ const VideoCard = ({ video, className, onPlay }: VideoCardProps) => {
 									.padStart(2, "0")}
 							</span>
 						) : null}
-						<span>•</span>
+
 						<span>{formatFileSize(video.fileSize)}</span>
 					</div>
 				</div>
-			</button>
+			</div>
 		</div>
 	);
 };

@@ -1,72 +1,76 @@
-import { Clock3, Wifi } from "lucide-react";
-import type { HomeTab } from "../../stores/appStateStore";
+import { Clock3, Grid, List, Video } from "lucide-react";
+import type { HomeTab, ViewMode } from "../../stores/appStateStore";
 import { cn } from "../../libs/utils";
+import Button from "../ui/Button";
 
 interface TabNavigationProps {
 	activeTab: HomeTab;
 	onTabChange: (tab: HomeTab) => void;
+	viewMode: ViewMode;
+	onViewModeChange: (mode: ViewMode) => void;
 }
 
-const tabs: Array<{
-	id: HomeTab;
-	label: string;
-	description: string;
-	Icon: typeof Wifi;
-}> = [
-	{
-		id: "streaming",
-		label: "ストリーミング",
-		description: "全ての動画を表示",
-		Icon: Wifi,
-	},
-	{
-		id: "continue",
-		label: "続きから視聴",
-		description: "視聴履歴のある動画",
-		Icon: Clock3,
-	},
-];
+const tabs = [
+	{ id: "streaming", label: "動画一覧", Icon: Video },
+	{ id: "continue", label: "続きから視聴", Icon: Clock3 },
+] as const;
 
-export function TabNavigation({ activeTab, onTabChange }: TabNavigationProps) {
+const modes = [
+	{ id: "grid", label: "グリッド表示", Icon: Grid },
+	{ id: "list", label: "リスト表示", Icon: List },
+] as const;
+
+export function TabNavigation({
+	activeTab,
+	onTabChange,
+	viewMode,
+	onViewModeChange,
+}: TabNavigationProps) {
 	return (
-		<nav className="bg-surface">
-			<div className="max-w-7xl mx-auto px-3 sm:px-6">
-				<div className="flex gap-3 overflow-x-auto py-4">
-					{tabs.map(({ id, label, description, Icon }) => {
-						const isActive = activeTab === id;
-						return (
-							<button
-								type="button"
-								key={id}
-								onClick={() => onTabChange(id)}
-								className={cn(
-									"flex min-w-[180px] flex-col gap-1.5 rounded-2xl border px-4 py-3 text-left text-sm font-medium transition-all sm:min-w-[220px]",
-									isActive
-										? "border-primary/30 bg-primary/10 text-text shadow-sm"
-										: "border-border bg-surface text-text-secondary hover:border-border hover:bg-surface-elevated hover:text-text",
-								)}
-							>
-								<span className="flex items-center gap-2">
-									<span
-										className={cn(
-											"flex h-8 w-8 items-center justify-center rounded-xl",
-											isActive
-												? "bg-primary text-text-inverse"
-												: "bg-surface-elevated text-text-secondary",
-										)}
-									>
-										<Icon className="h-4 w-4" />
-									</span>
-									{label}
-								</span>
-								<span className="whitespace-nowrap text-xs text-text-secondary">
-									{description}
-								</span>
-							</button>
-						);
-					})}
-				</div>
+		<div className="flex flex-wrap items-center justify-between gap-x-2 border-b border-border">
+			<nav aria-label="ライブラリ" className="flex gap-3 sm:gap-5">
+				{tabs.map(({ id, label, Icon }) => (
+					<button
+						type="button"
+						key={id}
+						onClick={() => onTabChange(id)}
+						aria-current={activeTab === id ? "true" : undefined}
+						className={cn(
+							"flex min-h-12 items-center gap-1.5 whitespace-nowrap border-b-2 px-1 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-border-focus",
+							activeTab === id
+								? "border-primary text-text"
+								: "border-transparent text-text-secondary hover:text-text",
+						)}
+					>
+						<Icon className="size-4" aria-hidden="true" />
+						{label}
+					</button>
+				))}
+			</nav>
+			<div
+				role="group"
+				aria-label="表示形式"
+				className="my-1 flex gap-1 rounded-lg bg-surface-elevated/50 p-1"
+			>
+				{modes.map(({ id, label, Icon }) => (
+					<Button
+						key={id}
+						type="button"
+						variant="ghost"
+						size="sm"
+						onClick={() => onViewModeChange(id)}
+						title={label}
+						aria-label={label}
+						aria-pressed={viewMode === id}
+						className={cn(
+							"size-9 p-0",
+							viewMode === id && "bg-surface shadow-sm",
+						)}
+					>
+						<Icon className="size-4" />
+					</Button>
+				))}
 			</div>
-		</nav>
+		</div>
 	);
 }
