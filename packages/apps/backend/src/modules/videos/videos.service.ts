@@ -36,6 +36,13 @@ export class VideosService {
 
 	constructor(private readonly prisma: PrismaService) {}
 
+	getVideoStreamSource(id: string) {
+		return this.prisma.videoMetadata.findUnique({
+			where: { id },
+			select: { filePath: true, fileName: true },
+		});
+	}
+
 	async addWatchProgress(
 		userId: string,
 		videos: VideoData[],

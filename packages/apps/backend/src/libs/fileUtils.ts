@@ -1,6 +1,7 @@
 import * as path from "node:path";
 import { promises as fs } from "node:fs";
 import * as crypto from "node:crypto";
+import { VIDEO_MIME_TYPES } from "../utils/constants";
 
 /**
  * クロスプラットフォーム対応のファイルパス正規化
@@ -21,17 +22,7 @@ function getFileExtension(filePath: string): string {
  * 動画ファイルの拡張子かチェック
  */
 export function isVideoFile(filePath: string): boolean {
-	const videoExtensions = [
-		".mp4",
-		".mkv",
-		".avi",
-		".mov",
-		".wmv",
-		".flv",
-		".webm",
-		".m4v",
-	];
-	return videoExtensions.includes(getFileExtension(filePath));
+	return Object.hasOwn(VIDEO_MIME_TYPES, getFileExtension(filePath));
 }
 
 /**

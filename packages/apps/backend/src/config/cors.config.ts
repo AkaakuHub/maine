@@ -17,7 +17,7 @@ function normalizeOrigin(origin: string): string {
 	return origin.trim().replace(/\/+$/, "").toLowerCase();
 }
 
-export function getAllowedOrigins(): string[] {
+function getAllowedOrigins(): string[] {
 	const raw = process.env.CORS_ORIGINS;
 	const parsed = raw
 		? raw
@@ -47,7 +47,7 @@ export function createCorsOptions(): CorsOptions {
 			callback(new Error(`Not allowed by CORS: ${origin}`), false);
 		},
 		credentials: true,
-		methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+		methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
 		allowedHeaders: [
 			"Content-Type",
 			"Authorization",
