@@ -1,11 +1,11 @@
-import { exec } from "node:child_process";
+import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { Injectable } from "@nestjs/common";
 import { createAppLogger } from "../../common/logger";
 import { PrismaService } from "../../common/database/prisma.service";
 import { findFileInVideoDirectories } from "../../libs/fileUtils";
 
-const execAsync = promisify(exec);
+const execFileAsync = promisify(execFile);
 
 interface FilePathValidation {
 	isValid: boolean;
@@ -48,9 +48,11 @@ export class ChaptersService {
 		try {
 			this.logger.debug(`Extracting chapters for: ${filePath}`);
 
-			// ffprobeでチャプター情報をJSON形式で取得
-			const command = `ffprobe -v quiet -print_format json -show_chapters "${filePath}"`;
-			const { stdout } = await execAsync(command);
+			const { stdout } = await execFileAsync(
+				process.env.FFPROBE_PATH ?? "ffprobe",
+				["-v", "quiet", "-print_format", "json", "-show_chapters", filePath],
+				{ windowsHide: true },
+			);
 
 			if (!stdout.trim()) {
 				return []; // チャプター情報なし

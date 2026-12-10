@@ -30,9 +30,11 @@ export function useVideoChapters({ src, videoRef }: UseVideoChaptersProps) {
 
 	// チャプター情報を取得
 	useEffect(() => {
-		const fetchChapters = async () => {
-			if (!src) return;
+		if (!src) return;
+		const controller = new AbortController();
+		const { signal } = controller;
 
+		const fetchChapters = async () => {
 			try {
 				setIsLoadingChapters(true);
 
@@ -42,29 +44,26 @@ export function useVideoChapters({ src, videoRef }: UseVideoChaptersProps) {
 
 				const response = await fetch(
 					createApiUrl(`/chapters?id=${encodeURIComponent(id)}`),
-					{ headers: AuthAPI.getAuthHeaders() },
+					{ headers: AuthAPI.getAuthHeaders(), signal },
 				);
 
 				if (response.ok) {
 					const data = await response.json();
-					if (data.success && data.chapters) {
+					if (!signal.aborted && data.success && data.chapters) {
 						setChapters(data.chapters);
 					}
-				} else if (response.status === 400 || response.status === 404) {
-					// 動画ファイルが存在しない場合 - エラーを表示せず静かに処理
-					// console.debug("Chapters not available for this video");
 				}
 			} catch (error) {
-				// ネットワークエラーなどの場合のみエラーを表示
-				if (!(error instanceof TypeError) || !error.message.includes("fetch")) {
+				if (!signal.aborted) {
 					console.error("Failed to fetch chapters:", error);
 				}
 			} finally {
-				setIsLoadingChapters(false);
+				if (!signal.aborted) setIsLoadingChapters(false);
 			}
 		};
 
-		fetchChapters();
+		void fetchChapters();
+		return () => controller.abort();
 	}, [src]);
 
 	// 現在有効なスキップルールをメモ化
