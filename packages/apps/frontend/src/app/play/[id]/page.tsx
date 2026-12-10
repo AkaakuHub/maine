@@ -50,13 +50,11 @@ function PlayVideo({ id }: { id: string | undefined }) {
 		error,
 		showDescription,
 		isLiked,
-		isInWatchlist,
 		handleGoBack,
 		handleGoHome,
 		handleShare,
 		handleDownload,
 		toggleLike,
-		toggleWatchlist,
 		toggleDescription,
 		handleTimeUpdate,
 		initialTime,
@@ -71,11 +69,6 @@ function PlayVideo({ id }: { id: string | undefined }) {
 
 	// 動画プレイヤーのエラーハンドリング
 	const [videoError, setVideoError] = useState<string | null>(null);
-
-	const handleVideoError = useCallback((errorMessage: string) => {
-		console.log("Video playback error:", errorMessage);
-		setVideoError(errorMessage);
-	}, []);
 
 	// ネットワーク警告の表示
 	if (!isOnline && !isLoading && !videoData) {
@@ -108,65 +101,18 @@ function PlayVideo({ id }: { id: string | undefined }) {
 		);
 	}
 
-	// 動画が見つからない場合のエラー表示
-	if (error === "Video not found") {
+	const playbackError = videoError ?? error;
+	if (playbackError) {
 		return (
 			<div className="min-h-screen bg-surface-variant">
-				{/* ナビゲーションバー - 全画面で表示 */}
-				<Navigation
-					onGoBack={handleGoBack}
-					onGoHome={handleGoHome}
-					onShare={() => {}}
-					onOpenSettings={() => {}}
-				/>
-				{/* 動画が見つからない表示 */}
+				<Navigation onGoBack={handleGoBack} onGoHome={handleGoHome} />
 				<EmptyState
-					type="video-not-found"
-					errorMessage={error}
-					onRetry={handleGoHome}
-					className="flex-1"
-				/>
-			</div>
-		);
-	}
-
-	// 動画再生エラー表示
-	if (videoError) {
-		return (
-			<div className="min-h-screen bg-surface-variant">
-				{/* ナビゲーションバー - 全画面で表示 */}
-				<Navigation
-					onGoBack={handleGoBack}
-					onGoHome={handleGoHome}
-					onShare={() => {}}
-					onOpenSettings={() => {}}
-				/>
-				{/* 動画再生エラー表示 */}
-				<EmptyState
-					type="video-not-found"
-					errorMessage={videoError}
-					onRetry={handleGoHome}
-					className="flex-1"
-				/>
-			</div>
-		);
-	}
-
-	// その他のエラー表示
-	if (error) {
-		return (
-			<div className="min-h-screen bg-surface-variant">
-				{/* ナビゲーションバー - 全画面で表示 */}
-				<Navigation
-					onGoBack={handleGoBack}
-					onGoHome={handleGoHome}
-					onShare={() => {}}
-					onOpenSettings={() => {}}
-				/>
-				{/* 読み込みエラー表示 */}
-				<EmptyState
-					type="loading-error"
-					errorMessage={error}
+					type={
+						videoError || error === "Video not found"
+							? "video-not-found"
+							: "loading-error"
+					}
+					errorMessage={playbackError}
 					onRetry={handleGoHome}
 					className="flex-1"
 				/>
@@ -189,16 +135,14 @@ function PlayVideo({ id }: { id: string | undefined }) {
 				onHome={handleGoHome}
 				onOpenSettings={() => setShowSettings(true)}
 				isLiked={isLiked}
-				isInWatchlist={isInWatchlist}
 				showDescription={showDescription}
 				onToggleLike={toggleLike}
-				onToggleWatchlist={toggleWatchlist}
 				onShare={handleShare}
 				onDownload={handleDownload}
 				onToggleDescription={toggleDescription}
 				onTimeUpdate={handleTimeUpdate}
 				initialTime={initialTime}
-				onVideoError={handleVideoError}
+				onVideoError={setVideoError}
 				playlist={playlist}
 				playlistVideos={playlistVideos}
 				onVideoSelect={(video: PlaylistVideo) => {

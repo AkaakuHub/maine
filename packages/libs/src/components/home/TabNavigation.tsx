@@ -1,5 +1,3 @@
-"use client";
-
 import { Clock3, Wifi } from "lucide-react";
 import type { HomeTab } from "../../stores/appStateStore";
 import { cn } from "../../libs/utils";

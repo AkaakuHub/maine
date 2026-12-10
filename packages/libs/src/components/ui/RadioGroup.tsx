@@ -1,5 +1,3 @@
-"use client";
-
 import { Check } from "lucide-react";
 import { forwardRef } from "react";
 import { cn } from "../../libs/utils";

@@ -1,26 +1,20 @@
-"use client";
-
-import { Download, Heart, List, Share2 } from "lucide-react";
+import { Download, Heart, Share2 } from "lucide-react";
 import { useState } from "react";
 import type { VideoInfoType } from "../../types/VideoInfo";
 import ConfirmDialog from "../ui/ConfirmDialog";
 
 interface ActionButtonsProps {
 	isLiked: boolean;
-	isInWatchlist: boolean;
 	video: VideoInfoType;
 	onToggleLike: () => void;
-	onToggleWatchlist: () => void;
 	onShare: () => void;
 	onDownload: () => void;
 }
 
 export default function ActionButtons({
 	isLiked,
-	isInWatchlist,
 	video,
 	onToggleLike,
-	onToggleWatchlist,
 	onShare,
 	onDownload,
 }: ActionButtonsProps) {
@@ -38,19 +32,6 @@ export default function ActionButtons({
 			>
 				<Heart size={16} className={isLiked ? "fill-current" : ""} />
 				<span className="text-sm">いいね</span>
-			</button>
-
-			<button
-				type="button"
-				onClick={onToggleWatchlist}
-				className={`flex items-center gap-2 px-4 py-2 rounded-xl font-medium transition-all duration-300 ${
-					isInWatchlist
-						? "bg-primary text-text-inverse shadow-lg"
-						: "bg-surface-elevated/50 text-text-secondary hover:bg-primary/20 hover:text-primary border border-border"
-				}`}
-			>
-				<List size={16} />
-				<span className="text-sm">リスト追加</span>
 			</button>
 
 			<button

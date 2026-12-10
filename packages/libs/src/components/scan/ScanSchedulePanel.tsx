@@ -1,5 +1,3 @@
-"use client";
-
 import { Calendar, Loader2, Save } from "lucide-react";
 import { cn } from "../../libs/utils";
 import { MessageDisplay } from "./components/MessageDisplay";

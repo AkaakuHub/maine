@@ -1,5 +1,3 @@
-"use client";
-
 import { useState } from "react";
 import { ChevronRight, Play, Clock } from "lucide-react";
 import { cn } from "../../libs/utils";

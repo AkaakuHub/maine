@@ -1,5 +1,3 @@
-"use client";
-
 import { useCallback, useEffect, useState } from "react";
 import type { ThemeMode, UseThemeReturn } from "../types/theme";
 import { THEME } from "../utils/constants";

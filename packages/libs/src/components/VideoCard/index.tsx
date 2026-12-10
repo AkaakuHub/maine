@@ -1,5 +1,3 @@
-"use client";
-
 import { ImageOff, Radio } from "lucide-react";
 import { useMemo } from "react";
 import { cn, formatFileSize } from "../../libs/utils";

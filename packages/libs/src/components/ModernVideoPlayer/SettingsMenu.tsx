@@ -1,5 +1,3 @@
-"use client";
-
 import { useChapterSkipStore } from "../../stores/chapterSkipStore";
 import { cn } from "../../libs/utils";
 import type { SettingsView } from "./types";

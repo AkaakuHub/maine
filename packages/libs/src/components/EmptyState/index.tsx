@@ -1,5 +1,3 @@
-"use client";
-
 import { Download, Film, FolderOpen, Home, Search, Clock3 } from "lucide-react";
 import { cn } from "../../libs/utils";
 import Button from "../ui/Button";

@@ -1,5 +1,3 @@
-"use client";
-
 import { Loader2, Pause, Play, Square } from "lucide-react";
 import { useState } from "react";
 import { useScanProgress } from "../../hooks/useScanProgress";

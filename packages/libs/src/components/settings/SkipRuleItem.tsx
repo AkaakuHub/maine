@@ -1,5 +1,3 @@
-"use client";
-
 import { Check, Edit, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { ToggleButton } from "../../components/ui/RadioGroup";

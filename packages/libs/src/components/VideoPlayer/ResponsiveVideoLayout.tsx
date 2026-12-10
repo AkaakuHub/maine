@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect, useState } from "react";
 import HelpModal from "../../components/HelpModal";
 import ModernVideoPlayer from "../../components/ModernVideoPlayer";
@@ -18,10 +16,8 @@ interface ResponsiveVideoLayoutProps {
 	onHome: () => void;
 	onOpenSettings: () => void;
 	isLiked: boolean;
-	isInWatchlist: boolean;
 	showDescription: boolean;
 	onToggleLike: () => void;
-	onToggleWatchlist: () => void;
 	onShare: () => void;
 	onToggleDescription: () => void;
 	onDownload: () => void;
@@ -42,10 +38,8 @@ export function ResponsiveVideoLayout({
 	onHome,
 	onOpenSettings,
 	isLiked,
-	isInWatchlist,
 	showDescription,
 	onToggleLike,
-	onToggleWatchlist,
 	onShare,
 	onToggleDescription,
 	onDownload,
@@ -120,10 +114,8 @@ export function ResponsiveVideoLayout({
 					<VideoInfo
 						videoInfo={videoInfo}
 						isLiked={isLiked}
-						isInWatchlist={isInWatchlist}
 						showDescription={showDescription}
 						onToggleLike={onToggleLike}
-						onToggleWatchlist={onToggleWatchlist}
 						onShare={onShare}
 						onToggleDescription={onToggleDescription}
 						onDownload={onDownload}

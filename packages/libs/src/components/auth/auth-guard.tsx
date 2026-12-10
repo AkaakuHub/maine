@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect, useRef, useState } from "react";
 import { AuthAPI } from "../../api/auth";
 import { useAuthStore } from "../../stores/auth-store";

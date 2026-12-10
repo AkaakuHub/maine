@@ -1,5 +1,3 @@
-"use client";
-
 interface HelpModalProps {
 	isOpen: boolean;
 	onClose: () => void;

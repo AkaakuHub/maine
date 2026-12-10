@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
-import type { ScanProgressEvent } from "../libs/sse-connection-store";
+import type { ScanProgressEvent } from "../types/scanProgressEvent";
 
 interface ScanState {
 	isConnected: boolean;

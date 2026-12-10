@@ -1,5 +1,3 @@
-"use client";
-
 interface VideoDescriptionProps {
 	description?: string;
 	showDescription: boolean;

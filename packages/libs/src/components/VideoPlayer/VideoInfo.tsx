@@ -1,5 +1,3 @@
-"use client";
-
 import type { VideoInfoType } from "../../types/VideoInfo";
 import ActionButtons from "./ActionButtons";
 import VideoDescription from "./VideoDescription";
@@ -7,10 +5,8 @@ import VideoDescription from "./VideoDescription";
 interface VideoInfoProps {
 	videoInfo: VideoInfoType;
 	isLiked: boolean;
-	isInWatchlist: boolean;
 	showDescription: boolean;
 	onToggleLike: () => void;
-	onToggleWatchlist: () => void;
 	onShare: () => void;
 	onToggleDescription: () => void;
 	onDownload: () => void;
@@ -20,10 +16,8 @@ interface VideoInfoProps {
 export default function VideoInfo({
 	videoInfo,
 	isLiked,
-	isInWatchlist,
 	showDescription,
 	onToggleLike,
-	onToggleWatchlist,
 	onShare,
 	onToggleDescription,
 	onDownload,
@@ -142,10 +136,8 @@ export default function VideoInfo({
 			{/* アクションボタン */}
 			<ActionButtons
 				isLiked={isLiked}
-				isInWatchlist={isInWatchlist}
 				video={videoInfo}
 				onToggleLike={onToggleLike}
-				onToggleWatchlist={onToggleWatchlist}
 				onShare={onShare}
 				onDownload={onDownload}
 			/>

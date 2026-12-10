@@ -1,5 +1,3 @@
-"use client";
-
 import { Calendar, Clock, HardDrive, Play, Radio } from "lucide-react";
 import { useMemo } from "react";
 import { cn, formatFileSize } from "../../libs/utils";

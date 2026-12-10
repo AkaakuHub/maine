@@ -1,5 +1,3 @@
-"use client";
-
 import { useCallback, useEffect, useState } from "react";
 
 const RECENT_SEARCHES_STORAGE_KEY = "maine:recent-searches";

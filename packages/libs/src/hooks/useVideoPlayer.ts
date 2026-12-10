@@ -1,5 +1,3 @@
-"use client";
-
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { VideoFileData } from "../type";
 import type { VideoInfoType } from "../types/VideoInfo";
@@ -23,7 +21,6 @@ export function useVideoPlayer({
 	const [isLoading, setIsLoading] = useState<boolean>(true);
 	const [showDescription, setShowDescription] = useState<boolean>(false);
 	const [isLiked, setIsLiked] = useState<boolean>(false);
-	const [isInWatchlist, setIsInWatchlist] = useState<boolean>(false);
 	const [error, setError] = useState<string | null>(null);
 
 	const { playlist, videos: playlistVideos } = usePlaylistVideos(
@@ -190,10 +187,6 @@ export function useVideoPlayer({
 		}
 	};
 
-	const toggleWatchlist = () => {
-		setIsInWatchlist(!isInWatchlist);
-	};
-
 	const toggleDescription = () => {
 		setShowDescription(!showDescription);
 	};
@@ -227,13 +220,11 @@ export function useVideoPlayer({
 		error,
 		showDescription,
 		isLiked,
-		isInWatchlist,
 		handleGoBack,
 		handleGoHome,
 		handleShare,
 		handleDownload,
 		toggleLike,
-		toggleWatchlist,
 		toggleDescription,
 		handleTimeUpdate,
 		initialTime,

@@ -12,7 +12,6 @@ import {
 	PlaylistDetector,
 	type PlaylistData,
 } from "../libs/fileUtils";
-import type { SearchResult, VideoFileData } from "../type";
 import { parseVideoFileName } from "../utils/videoFileNameParser";
 import { createAppLogger } from "../common/logger";
 import { sseStore } from "../common/sse/sse-connection.store";
@@ -103,14 +102,6 @@ class VideoCacheService {
 		this.detectedPlaylists = playlists;
 	}
 
-	async updateScanSettings(newSettings: Partial<ScanSettings>): Promise<void> {
-		this.scanSettings = { ...this.scanSettings, ...newSettings };
-		this.resourceMonitor = new ScanResourceMonitor(this.scanSettings);
-		// 検出済みのプレイリスト情報を維持して初期化
-		this.initializeStreamProcessorWithPlaylists(this.detectedPlaylists);
-		await this.saveScanSettings();
-	}
-
 	private async loadScanSettings(): Promise<void> {
 		const savedSettings = await prisma.scanSettings.findUnique({
 			where: { id: "scan_settings" },
@@ -198,47 +189,6 @@ class VideoCacheService {
 			});
 		}
 		return playlists;
-	}
-
-	private async saveScanSettings(): Promise<void> {
-		try {
-			await prisma.scanSettings.upsert({
-				where: { id: "scan_settings" },
-				update: {
-					scanMode: this.scanSettings.scanMode,
-					batchSize: this.scanSettings.batchSize,
-					progressUpdateInterval: this.scanSettings.progressUpdateInterval,
-					sleepInterval: this.scanSettings.sleepInterval,
-					processingPriority: this.scanSettings.processingPriority,
-					maxConcurrentOperations: this.scanSettings.maxConcurrentOperations,
-					memoryThresholdMB: this.scanSettings.memoryThresholdMB,
-					autoPauseOnHighCPU: this.scanSettings.autoPauseOnHighCPU,
-					autoPauseThreshold: this.scanSettings.autoPauseThreshold,
-					autoPauseStartHour: this.scanSettings.autoPauseTimeRange.startHour,
-					autoPauseEndHour: this.scanSettings.autoPauseTimeRange.endHour,
-					enableDetailedLogging: this.scanSettings.enableDetailedLogging,
-					enableResourceMonitoring: this.scanSettings.showResourceMonitoring,
-				},
-				create: {
-					id: "scan_settings",
-					scanMode: this.scanSettings.scanMode,
-					batchSize: this.scanSettings.batchSize,
-					progressUpdateInterval: this.scanSettings.progressUpdateInterval,
-					sleepInterval: this.scanSettings.sleepInterval,
-					processingPriority: this.scanSettings.processingPriority,
-					maxConcurrentOperations: this.scanSettings.maxConcurrentOperations,
-					memoryThresholdMB: this.scanSettings.memoryThresholdMB,
-					autoPauseOnHighCPU: this.scanSettings.autoPauseOnHighCPU,
-					autoPauseThreshold: this.scanSettings.autoPauseThreshold,
-					autoPauseStartHour: this.scanSettings.autoPauseTimeRange.startHour,
-					autoPauseEndHour: this.scanSettings.autoPauseTimeRange.endHour,
-					enableDetailedLogging: this.scanSettings.enableDetailedLogging,
-					enableResourceMonitoring: this.scanSettings.showResourceMonitoring,
-				},
-			});
-		} catch (error) {
-			this.logger.warn("スキャン設定保存エラー:", error);
-		}
 	}
 
 	/**
@@ -960,97 +910,6 @@ class VideoCacheService {
 		}
 		this.cancellation?.abort();
 		return { success: true, message: "スキャンをキャンセル中..." };
-	}
-
-	async searchVideos(query: string): Promise<SearchResult> {
-		try {
-			// 基本的な検索をPrismaのfindManyで実行
-			const searchCondition =
-				query.trim() === ""
-					? {}
-					: {
-							OR: [
-								{ title: { contains: query } },
-								{ fileName: { contains: query } },
-								{ filePath: { equals: query } }, // 完全一致検索も追加
-							],
-						};
-
-			const videos = await prisma.videoMetadata.findMany({
-				where: searchCondition,
-				orderBy: { title: "asc" },
-			});
-
-			// 動画の基本情報を返す（進捗情報は含めない）
-			const videosWithProgress = videos.map((v) => ({
-				id: v.id,
-				title: v.title,
-				fileName: v.fileName,
-				filePath: v.filePath,
-				fileSize: Number(v.fileSize),
-				fileModifiedAt: v.lastModified,
-				episode: v.episode ?? undefined,
-				year: v.year ?? undefined,
-				duration: v.duration ?? undefined,
-				thumbnailPath: v.thumbnail_path ?? undefined,
-			}));
-
-			return {
-				success: true,
-				videos: videosWithProgress,
-				totalFound: videosWithProgress.length,
-				message: `${videosWithProgress.length}件の動画が見つかりました`,
-			};
-		} catch (error) {
-			this.logger.error("searchVideos error:", error);
-			return {
-				success: false,
-				videos: [],
-				totalFound: 0,
-				message: "検索中にエラーが発生しました",
-				error: error instanceof Error ? error.message : String(error),
-			};
-		}
-	}
-
-	async getAllVideos(): Promise<VideoFileData[]> {
-		try {
-			// まず基本的なVideoMetadataを取得
-			const videos = await prisma.videoMetadata.findMany({
-				orderBy: { title: "asc" },
-			});
-
-			// 動画の基本情報を返す（進捗情報は含めない）
-			const videosWithProgress = videos.map((v) => ({
-				id: v.id,
-				title: v.title,
-				fileName: v.fileName,
-				filePath: v.filePath,
-				fileSize: Number(v.fileSize),
-				fileModifiedAt: v.lastModified,
-				episode: v.episode ?? undefined,
-				year: v.year ?? undefined,
-				duration: v.duration ?? undefined,
-				thumbnailPath: v.thumbnail_path ?? undefined,
-			}));
-
-			return videosWithProgress;
-		} catch (error) {
-			this.logger.error("動画取得エラー:", error);
-			return [];
-		}
-	}
-
-	getScanSettings(): ScanSettings {
-		return this.scanSettings;
-	}
-
-	async resetScanSettings(): Promise<void> {
-		this.scanSettings = { ...DEFAULT_SCAN_SETTINGS };
-		this.resourceMonitor = new ScanResourceMonitor(this.scanSettings);
-		// 検出済みのプレイリスト情報を維持して初期化
-		this.initializeStreamProcessorWithPlaylists(this.detectedPlaylists);
-		await this.saveScanSettings();
 	}
 
 	getUpdateStatus(): {

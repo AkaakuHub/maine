@@ -1,5 +1,3 @@
-"use client";
-
 import {
 	ArrowUpLeft,
 	Clock3,

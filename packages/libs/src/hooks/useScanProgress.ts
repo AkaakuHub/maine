@@ -1,8 +1,6 @@
-"use client";
-
 import { useCallback, useEffect, useRef } from "react";
 import { AuthAPI } from "../api/auth";
-import type { ScanProgressEvent } from "../libs/sse-connection-store";
+import type { ScanProgressEvent } from "../types/scanProgressEvent";
 import { useScanStore } from "../stores/scan-store";
 import { createApiUrl } from "../utils/api";
 import { SCAN } from "../utils/constants";

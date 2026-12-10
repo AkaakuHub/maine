@@ -1,5 +1,3 @@
-"use client";
-
 import { Palette, Settings, SkipForward, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { SettingsSection } from "../../components/settings/SettingsSection";

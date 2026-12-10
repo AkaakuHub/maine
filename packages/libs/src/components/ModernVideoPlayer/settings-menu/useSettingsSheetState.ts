@@ -1,5 +1,3 @@
-"use client";
-
 import type {
 	MouseEvent as ReactMouseEvent,
 	PointerEvent as ReactPointerEvent,
