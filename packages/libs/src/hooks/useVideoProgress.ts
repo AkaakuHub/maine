@@ -1,33 +1,14 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import type { VideoProgressData } from "../types/progress";
 import { createPlaybackAutosave } from "./playbackAutosave";
+import { resolvePlaybackResume } from "./playbackResume";
 import { useBeforeUnload } from "./useBeforeUnload";
 import { useProgress } from "./useProgress";
 
 export function useVideoProgress({ filePath }: { filePath: string }) {
 	const { updateProgress, getProgress } = useProgress();
-	const {
-		updateProgressData,
-		saveProgress,
-		restoreFromBackup,
-		sendProgressWithFetch,
-	} = useBeforeUnload();
-
-	// 初期化時にバックアップを復元して送信
-	useEffect(() => {
-		const restoreAndSendBackup = async () => {
-			const backupData = restoreFromBackup();
-			if (backupData && backupData.filePath === filePath) {
-				try {
-					await sendProgressWithFetch(backupData);
-				} catch (error) {
-					console.error("Error sending backup progress:", error);
-				}
-			}
-		};
-
-		restoreAndSendBackup();
-	}, [filePath, restoreFromBackup, sendProgressWithFetch]);
+	const { updateProgressData, saveProgress, restoreFromBackup } =
+		useBeforeUnload();
 
 	const autoSaveProgress = useMemo(
 		() => createPlaybackAutosave(saveProgress),
@@ -61,29 +42,18 @@ export function useVideoProgress({ filePath }: { filePath: string }) {
 		[filePath, updateProgress],
 	);
 
-	// 初回進捗読み込み関数
 	const loadInitialProgress = useCallback(
-		async (signal?: AbortSignal): Promise<VideoProgressData | null> => {
-			if (!filePath) return null;
-			try {
-				const progressData = await getProgress(filePath, signal);
-				if (progressData && !signal?.aborted) {
-					// VideoProgressData型に変換
-					const videoProgressData: VideoProgressData = {
-						filePath: progressData.filePath,
-						watchTime: progressData.watchTime ?? 0,
-						watchProgress: progressData.watchProgress,
-						isLiked: progressData.isLiked,
-					};
-
-					return videoProgressData;
-				}
-			} catch (error) {
-				console.error("Failed to load initial progress:", error);
-			}
-			return null;
+		async (signal: AbortSignal) => {
+			const progress = await getProgress(filePath, signal);
+			if (signal.aborted) return null;
+			return resolvePlaybackResume(
+				filePath,
+				progress,
+				restoreFromBackup(),
+				Date.now(),
+			);
 		},
-		[filePath, getProgress],
+		[filePath, getProgress, restoreFromBackup],
 	);
 
 	return { handleTimeUpdate, updateLikeStatus, loadInitialProgress };

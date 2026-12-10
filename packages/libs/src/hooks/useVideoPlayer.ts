@@ -19,7 +19,7 @@ export function useVideoPlayer({
 } = {}) {
 	const [videoData, setVideoData] = useState<VideoFileData | null>(null);
 	const [description, setDescription] = useState<string>();
-	const [initialTime, setInitialTime] = useState(0);
+	const [initialTime, setInitialTime] = useState<number | null>(null);
 	const [isLoading, setIsLoading] = useState<boolean>(true);
 	const [showDescription, setShowDescription] = useState<boolean>(false);
 	const [isLiked, setIsLiked] = useState<boolean>(false);
@@ -111,15 +111,18 @@ export function useVideoPlayer({
 		const controller = new AbortController();
 		const { signal } = controller;
 		void loadInitialProgress(signal).then((progress) => {
-			if (!signal.aborted && progress) {
-				setInitialTime(progress.watchTime ?? 0);
-				setIsLiked(progress.isLiked ?? false);
+			if (progress && !signal.aborted) {
+				setInitialTime(progress.watchTime);
+				setIsLiked(progress.isLiked);
 			}
 		});
 		return () => controller.abort();
 	}, [filePath, loadInitialProgress]);
 
-	const videoSrc = videoData ? createApiUrl(`/video/${videoData.id}`) : "";
+	const videoSrc =
+		videoData && initialTime !== null
+			? createApiUrl(`/video/${videoData.id}`)
+			: "";
 	const videoInfo = useMemo<VideoInfoType>(
 		() => ({
 			title: videoData?.title ?? "",

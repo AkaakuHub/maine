@@ -4,7 +4,7 @@ export interface ProgressData {
 	watchProgress: number;
 	isLiked: boolean;
 	likedAt?: Date | null;
-	lastWatched?: Date | null;
+	lastWatched?: string | null;
 }
 
 export interface UpdateProgressParams {
@@ -19,4 +19,8 @@ export interface VideoProgressData {
 	watchTime?: number;
 	watchProgress?: number;
 	isLiked?: boolean;
+}
+
+export interface PlaybackBackup extends VideoProgressData {
+	timestamp: number;
 }

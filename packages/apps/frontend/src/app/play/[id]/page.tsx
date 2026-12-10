@@ -78,7 +78,7 @@ function PlayVideo({ id }: { id: string | undefined }) {
 	}, []);
 
 	// ネットワーク警告の表示
-	if (!isOnline && !videoSrc && !isLoading) {
+	if (!isOnline && !isLoading && !videoData) {
 		return (
 			<div className="min-h-screen bg-surface-variant flex items-center justify-center">
 				<div className="max-w-md mx-auto p-8 text-center">
@@ -174,7 +174,7 @@ function PlayVideo({ id }: { id: string | undefined }) {
 		);
 	}
 
-	if (isLoading || !videoSrc || !videoData) {
+	if (isLoading || !videoSrc || !videoData || initialTime === null) {
 		return <LoadingScreen />;
 	}
 

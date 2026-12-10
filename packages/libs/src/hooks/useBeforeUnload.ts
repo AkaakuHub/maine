@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import { AuthAPI } from "../api/auth";
-import type { VideoProgressData } from "../types/progress";
+import type { PlaybackBackup, VideoProgressData } from "../types/progress";
 import { createApiUrl } from "../utils/api";
 import { VIDEO_PLAYER } from "../utils/constants";
 
@@ -67,29 +67,21 @@ export function useBeforeUnload() {
 				body: JSON.stringify(data),
 				keepalive: true,
 			});
-			return response.ok;
+			if (!response.ok) return false;
+			const result: { success: boolean } = await response.json();
+			return result.success;
 		} catch (error) {
 			console.error("Failed to send playback progress:", error);
 			return false;
 		}
 	}, []);
 
-	const restoreFromBackup = useCallback((): VideoProgressData | null => {
+	const restoreFromBackup = useCallback((): PlaybackBackup | null => {
 		try {
 			const serialized = localStorage.getItem(BACKUP_KEY);
 			if (!serialized) return null;
-			const {
-				timestamp,
-				filePath,
-				watchTime,
-				watchProgress,
-				isLiked,
-			}: VideoProgressData & { timestamp: number } = JSON.parse(serialized);
-			if (Date.now() - timestamp > VIDEO_PLAYER.PROGRESS_BACKUP_MAX_AGE_MS) {
-				localStorage.removeItem(BACKUP_KEY);
-				return null;
-			}
-			return { filePath, watchTime, watchProgress, isLiked };
+			const result: PlaybackBackup | null = JSON.parse(serialized);
+			return result;
 		} catch (error) {
 			console.warn("Failed to restore playback progress:", error);
 			return null;
@@ -133,6 +125,5 @@ export function useBeforeUnload() {
 		updateProgressData,
 		saveProgress,
 		restoreFromBackup,
-		sendProgressWithFetch,
 	};
 }

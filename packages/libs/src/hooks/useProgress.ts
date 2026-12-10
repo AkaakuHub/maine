@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { AuthAPI } from "../api/auth";
 import type { ProgressData, UpdateProgressParams } from "../types/progress";
 import { createApiUrl } from "../utils/api";
+import { VIDEO_PLAYER } from "../utils/constants";
 
 interface UseProgressReturn {
 	updateProgress: (
@@ -68,7 +69,9 @@ export function useProgress(): UseProgressReturn {
 				const url = createApiUrl(
 					`/progress?filePath=${encodeURIComponent(filePath)}`,
 				);
-				const timeout = AbortSignal.timeout(30000);
+				const timeout = AbortSignal.timeout(
+					VIDEO_PLAYER.PROGRESS_LOAD_TIMEOUT_MS,
+				);
 				const response = await fetch(url, {
 					headers: AuthAPI.getAuthHeaders(),
 					signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
