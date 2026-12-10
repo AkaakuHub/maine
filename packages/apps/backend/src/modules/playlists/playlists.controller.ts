@@ -10,8 +10,9 @@ import { ApiTags, ApiParam, ApiResponse } from "@nestjs/swagger";
 import { PermissionsService } from "../../auth/permissions.service";
 import { CurrentUserId } from "../../auth/decorators/current-user-id.decorator";
 import { PrismaService } from "../../common/database/prisma.service";
-import * as fs from "node:fs";
+import { readFile } from "node:fs/promises";
 import * as path from "node:path";
+import { getPlaylistTimestamp } from "./playlistTimestamp";
 
 @ApiTags("playlists")
 @Controller("playlists")
@@ -23,42 +24,32 @@ export class PlaylistsController {
 		private readonly prisma: PrismaService,
 	) {}
 
-	/**
-	 * 動画のタイムスタンプを取得（.info.jsonがあればその値、なければファイルの更新日時）
-	 */
 	private async getVideoTimestamp(video: {
 		filePath: string;
 		lastModified: Date;
 	}): Promise<number> {
+		const { dir, name } = path.parse(video.filePath);
 		try {
-			// .info.json ファイルを検索
-			const videoDir = path.dirname(video.filePath);
-			const videoName = path.basename(
-				video.filePath,
-				path.extname(video.filePath),
+			const content = await readFile(
+				path.join(dir, `${name}.info.json`),
+				"utf8",
 			);
-			const infoJsonPath = path.join(videoDir, `${videoName}.info.json`);
-
-			if (fs.existsSync(infoJsonPath)) {
-				const infoContent = fs.readFileSync(infoJsonPath, "utf8");
-				const infoJson = JSON.parse(infoContent);
-
-				// timestampフィールドがあればUNIXタイムスタンプとして使用
-				if (infoJson.timestamp) {
-					return typeof infoJson.timestamp === "number"
-						? infoJson.timestamp
-						: new Date(infoJson.timestamp).getTime();
-				}
-			}
-
-			// ファイルの更新日時をミリ秒に変換して返す
-			return video.lastModified.getTime();
+			const info: unknown = JSON.parse(content);
+			return getPlaylistTimestamp(info, video.lastModified);
 		} catch (error) {
-			this.logger.warn(`Failed to get timestamp for ${video.filePath}:`, error);
+			if (!(
+				error instanceof Error &&
+				"code" in error &&
+				error.code === "ENOENT"
+			)) {
+				this.logger.warn(
+					`Failed to read playlist timestamp for ${video.filePath}`,
+					error,
+				);
+			}
 			return video.lastModified.getTime();
 		}
 	}
-
 	@Get()
 	@ApiResponse({ status: 200, description: "プレイリスト一覧取得成功" })
 	@ApiResponse({ status: 401, description: "認証が必要" })
@@ -89,70 +80,38 @@ export class PlaylistsController {
 				},
 			});
 
-			// 各プレイリストに対してアクセス権をチェック
-			const accessiblePlaylists: Array<{
-				id: string;
-				name: string;
-				path: string;
-				description: string | null;
-				videoCount: number;
-				totalDuration: number;
-				createdAt: Date;
-				updatedAt: Date;
-				isActive: boolean;
-				videos: Array<{
-					id: string;
-					filePath: string;
-					fileName: string;
-					title: string | null;
-					duration: number | null;
-					thumbnailPath: string | null;
-				}>;
-			}> = [];
-			for (const playlist of playlists) {
-				// プレイリスト内の動画のいずれかにアクセス権があるかチェック
-				let hasAccess = false;
-				for (const videoRelation of playlist.videos) {
-					const access = await this.permissionsService.checkFileAccess(
-						userId,
-						videoRelation.video.filePath,
+			const readable = await this.permissionsService.getReadableFilePaths(
+				userId,
+				playlists.flatMap((playlist) =>
+					playlist.videos.map(({ video }) => video.filePath),
+				),
+			);
+			const accessiblePlaylists = playlists.flatMap(
+				({ videos, ...playlist }) => {
+					const accessible = videos.filter(({ video }) =>
+						readable.has(video.filePath),
 					);
-					if (access) {
-						hasAccess = true;
-						break;
-					}
-				}
+					if (accessible.length === 0) return [];
+					return [
+						{
+							...playlist,
+							videoCount: accessible.length,
+							totalDuration: accessible.reduce(
+								(sum, { video }) => sum + (video.duration ?? 0),
+								0,
+							),
+							videos: accessible.map(
+								({ video: { thumbnail_path, ...video } }) => ({
+									...video,
+									thumbnailPath: thumbnail_path,
+								}),
+							),
+						},
+					];
+				},
+			);
 
-				if (hasAccess) {
-					accessiblePlaylists.push({
-						id: playlist.id,
-						name: playlist.name,
-						path: playlist.path,
-						description: playlist.description,
-						videoCount: playlist.videos.length,
-						totalDuration: playlist.videos.reduce(
-							(sum, v) => sum + (v.video.duration || 0),
-							0,
-						),
-						createdAt: playlist.createdAt,
-						updatedAt: playlist.updatedAt,
-						isActive: playlist.isActive,
-						videos: playlist.videos.map((v) => ({
-							id: v.video.id,
-							filePath: v.video.filePath,
-							fileName: v.video.fileName,
-							title: v.video.title,
-							duration: v.video.duration,
-							thumbnailPath: v.video.thumbnail_path,
-						})),
-					});
-				}
-			}
-
-			return {
-				success: true,
-				playlists: accessiblePlaylists,
-			};
+			return { success: true, playlists: accessiblePlaylists };
 		} catch (error) {
 			this.logger.error("Failed to get playlists:", error);
 			throw new HttpException(
@@ -195,42 +154,26 @@ export class PlaylistsController {
 				);
 			}
 
-			// アクセス権チェック
-			const accessibleVideos: Array<{
-				id: string;
-				filePath: string;
-				fileName: string;
-				title: string | null;
-				duration: number | null;
-				episode: number | null;
-				year: number | null;
-				thumbnailPath: string | null;
-				addedAt: Date;
-				timestamp: number;
-			}> = [];
-			for (const videoRelation of playlist.videos) {
-				const hasAccess = await this.permissionsService.checkFileAccess(
-					userId,
-					videoRelation.video.filePath,
-				);
-
-				if (hasAccess) {
-					const timestamp = await this.getVideoTimestamp(videoRelation.video);
-					accessibleVideos.push({
-						id: videoRelation.video.id,
-						filePath: videoRelation.video.filePath,
-						fileName: videoRelation.video.fileName,
-						title: videoRelation.video.title,
-						duration: videoRelation.video.duration,
-						episode: videoRelation.video.episode,
-						year: videoRelation.video.year,
-						thumbnailPath: videoRelation.video.thumbnail_path,
-						addedAt: videoRelation.addedAt,
-						timestamp,
-					});
-				}
+			const readable = await this.permissionsService.getReadableFilePaths(
+				userId,
+				playlist.videos.map(({ video }) => video.filePath),
+			);
+			const accessibleVideos = [];
+			for (const { video, addedAt } of playlist.videos) {
+				if (!readable.has(video.filePath)) continue;
+				accessibleVideos.push({
+					id: video.id,
+					filePath: video.filePath,
+					fileName: video.fileName,
+					title: video.title,
+					duration: video.duration,
+					episode: video.episode,
+					year: video.year,
+					thumbnailPath: video.thumbnail_path,
+					addedAt,
+					timestamp: await this.getVideoTimestamp(video),
+				});
 			}
-
 			// タイムスタンプでソート（古い順）
 			accessibleVideos.sort((a, b) => a.timestamp - b.timestamp);
 

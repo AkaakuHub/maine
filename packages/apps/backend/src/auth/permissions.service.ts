@@ -74,7 +74,6 @@ export class PermissionsService {
 			where: {
 				userId,
 				canRead: true,
-				directoryPath: { in: [...new Set(candidates.flat())] },
 			},
 			select: { directoryPath: true },
 		});

@@ -98,3 +98,4 @@ export const FFPROBE = {
 	FFPROBE_TIMEOUT_MS: 30000, // 30秒
 	FFMPEG_TIMEOUT_MS: 60000, // 60秒
 } as const;
+export const MILLISECONDS_PER_SECOND = 1_000;
