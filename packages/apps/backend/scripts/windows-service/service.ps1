@@ -16,10 +16,11 @@ $serviceName = "Maine Backend"
 $serviceDescription = "Maine backend API server"
 $winswVersion = "v2.12.0"
 $winswDownloadUrl = "https://github.com/winsw/winsw/releases/download/$winswVersion/WinSW-x64.exe"
-$requiredNodeVersion = "24.11.0"
 
 $scriptDirectory = Split-Path -Parent $MyInvocation.MyCommand.Path
 $backendRoot = (Resolve-Path (Join-Path $scriptDirectory "../..")).Path
+$workspaceRoot = (Resolve-Path (Join-Path $backendRoot "../../..")).Path
+$requiredNodeVersion = (Get-Content (Join-Path $workspaceRoot ".node-version") -Raw).Trim()
 $runtimeDirectory = Join-Path $backendRoot "service-runtime"
 $serviceExecutable = Join-Path $runtimeDirectory "$serviceId.exe"
 $serviceConfig = Join-Path $runtimeDirectory "$serviceId.xml"
@@ -55,12 +56,12 @@ function Get-NodeVersion([string]$NodeExecutable) {
 
 function Resolve-NodeExecutable {
 	$protoExecutable = (Get-Command proto.exe -ErrorAction Stop).Source
-	$nodeExecutable = (& $protoExecutable bin node $requiredNodeVersion).Trim()
-	if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($nodeExecutable)) {
+	$nodeExecutable = & $protoExecutable bin node $requiredNodeVersion --reporter text
+	if ($LASTEXITCODE -ne 0 -or -not $nodeExecutable) {
 		throw "Node $requiredNodeVersion is not installed in proto. Run: proto install node $requiredNodeVersion"
 	}
 
-	if (-not (Test-Path $nodeExecutable)) {
+	if (-not (Test-Path -LiteralPath $nodeExecutable -PathType Leaf)) {
 		throw "Resolved Node executable does not exist: $nodeExecutable"
 	}
 
@@ -72,24 +73,18 @@ function Resolve-NodeExecutable {
 	return $nodeExecutable
 }
 
-function Assert-CurrentNodeVersion {
-	$currentNodeExecutable = (Get-Command node.exe -ErrorAction Stop).Source
-	$currentNodeVersion = Get-NodeVersion $currentNodeExecutable
-	if ($currentNodeVersion -ne $requiredNodeVersion) {
-		throw "Expected current Node $requiredNodeVersion, but found Node $currentNodeVersion. Run this command from a proto-activated shell."
-	}
-}
-
-function Invoke-BackendBuild {
+function Invoke-BackendBuild([string]$NodeExecutable) {
+	$previousPath = $env:Path
 	Push-Location $backendRoot
 	try {
-		Assert-CurrentNodeVersion
-		& pnpm build
+		$env:Path = "$(Split-Path -Parent $NodeExecutable);$previousPath"
+		& proto run pnpm -- build
 		if ($LASTEXITCODE -ne 0) {
 			throw "Backend build failed."
 		}
 	}
 	finally {
+		$env:Path = $previousPath
 		Pop-Location
 	}
 }
@@ -103,7 +98,7 @@ function New-ServiceRuntime {
 		$previousProgressPreference = $ProgressPreference
 		$ProgressPreference = "SilentlyContinue"
 		try {
-			Invoke-WebRequest -Uri $winswDownloadUrl -OutFile $serviceExecutable
+			Invoke-WebRequest -UseBasicParsing -Uri $winswDownloadUrl -OutFile $serviceExecutable
 		}
 		finally {
 			$ProgressPreference = $previousProgressPreference
@@ -111,8 +106,7 @@ function New-ServiceRuntime {
 	}
 }
 
-function Write-ServiceConfig {
-	$nodeExecutable = Resolve-NodeExecutable
+function Write-ServiceConfig([string]$NodeExecutable, [string]$FFmpegExecutable, [string]$FFprobeExecutable) {
 	if (-not (Test-Path $entryPoint)) {
 		throw "Service entry point does not exist: $entryPoint"
 	}
@@ -120,7 +114,9 @@ function Write-ServiceConfig {
 	$escapedServiceId = Escape-XmlValue $serviceId
 	$escapedServiceName = Escape-XmlValue $serviceName
 	$escapedServiceDescription = Escape-XmlValue $serviceDescription
-	$escapedNodeExecutable = Escape-XmlValue $nodeExecutable
+	$escapedNodeExecutable = Escape-XmlValue $NodeExecutable
+	$escapedFFmpeg = Escape-XmlValue $FFmpegExecutable
+	$escapedFFprobe = Escape-XmlValue $FFprobeExecutable
 	$escapedEntryPoint = Escape-XmlValue $entryPoint
 	$escapedBackendRoot = Escape-XmlValue $backendRoot
 	$escapedLogDirectory = Escape-XmlValue $logDirectory
@@ -132,19 +128,57 @@ function Write-ServiceConfig {
   <name>$escapedServiceName</name>
   <description>$escapedServiceDescription</description>
   <executable>$escapedNodeExecutable</executable>
-  <arguments>&quot;$escapedEntryPoint&quot;</arguments>
+  <arguments>--enable-source-maps &quot;$escapedEntryPoint&quot;</arguments>
   <workingdirectory>$escapedBackendRoot</workingdirectory>
   <env name="NODE_ENV" value="production" />
   <env name="MAINE_BACKEND_LOG_LEVEL" value="$escapedLogLevel" />
+  <env name="FFMPEG_PATH" value="$escapedFFmpeg" />
+  <env name="FFPROBE_PATH" value="$escapedFFprobe" />
+  <serviceaccount>
+    <domain>NT AUTHORITY</domain>
+    <user>LocalService</user>
+  </serviceaccount>
   <logpath>$escapedLogDirectory</logpath>
-  <log mode="roll" />
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>4</keepFiles>
+  </log>
   <startmode>Automatic</startmode>
+  <delayedAutoStart>true</delayedAutoStart>
   <onfailure action="restart" delay="10 sec" />
+  <onfailure action="restart" delay="1 min" />
+  <resetfailure>1 hour</resetfailure>
   <stoptimeout>30 sec</stoptimeout>
 </service>
 "@
 
 	Set-Content -Path $serviceConfig -Value $config -Encoding UTF8
+}
+
+function Invoke-ServiceControl([string[]]$Arguments) {
+	$output = & sc.exe @Arguments
+	if ($LASTEXITCODE -ne 0) {
+		throw ($output -join [Environment]::NewLine)
+	}
+	return $output
+}
+
+function Grant-ServiceAccess([string]$Path, [string]$Rights) {
+	$null = & icacls.exe $Path /grant:r "${serviceSid}:$Rights"
+	if ($LASTEXITCODE -ne 0) {
+		throw "Failed to grant service access to $Path"
+	}
+}
+
+function Grant-ServiceTraversal([string[]]$Paths) {
+	$visited = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+	foreach ($path in $Paths) {
+		$directory = [IO.DirectoryInfo]::new((Split-Path -Parent $path))
+		while ($directory.Parent -and $directory.FullName -ne $env:USERPROFILE -and $visited.Add($directory.FullName)) {
+			Grant-ServiceAccess $directory.FullName "(X,RA)"
+			$directory = $directory.Parent
+		}
+	}
 }
 
 function Invoke-WinSw([string]$Command) {
@@ -159,19 +193,56 @@ function Invoke-WinSw([string]$Command) {
 }
 
 Assert-Windows
-Assert-Administrator
+if ($Action -ne "status") {
+	Assert-Administrator
+}
 
 switch ($Action) {
 	"install" {
-		Invoke-BackendBuild
+		$nodeExecutable = Resolve-NodeExecutable
+		$ffmpegExecutable = (Get-Command ffmpeg.exe -CommandType Application).Source
+		$ffprobeExecutable = (Get-Command ffprobe.exe -CommandType Application).Source
+		Invoke-BackendBuild $nodeExecutable
 		New-ServiceRuntime
-		Write-ServiceConfig
-		Invoke-WinSw "install"
+		$service = Get-Service -Name $serviceId -ErrorAction SilentlyContinue
+		if ($service -and $service.Status -ne "Stopped") {
+			Invoke-WinSw "stop"
+		}
+		if ($service -and -not $PSBoundParameters.ContainsKey("LogLevel")) {
+			[xml]$config = Get-Content -LiteralPath $serviceConfig -Raw
+			$LogLevel = $config.SelectSingleNode("/service/env[@name='MAINE_BACKEND_LOG_LEVEL']").value
+		}
+		Write-ServiceConfig $nodeExecutable $ffmpegExecutable $ffprobeExecutable
+		if ($service) {
+			Invoke-ServiceControl @("config", $serviceId, "obj=", "NT AUTHORITY\LocalService", "start=", "delayed-auto") | Out-Null
+			Invoke-ServiceControl @("failure", $serviceId, "reset=", "3600", "actions=", "restart/10000/restart/60000") | Out-Null
+		}
+		else {
+			Invoke-WinSw "install"
+		}
+
+		$serviceSid = "*" + [regex]::Match(
+			(Invoke-ServiceControl @("showsid", $serviceId) -join " "),
+			"S-1-5-80(?:-\d+){5}"
+		).Value
+		Invoke-ServiceControl @("sidtype", $serviceId, "unrestricted") | Out-Null
+		$dependencyStore = Join-Path $workspaceRoot "node_modules/.pnpm"
+		Grant-ServiceTraversal @($backendRoot, $dependencyStore, $nodeExecutable, $ffmpegExecutable, $ffprobeExecutable)
+		Grant-ServiceAccess $backendRoot "(OI)(CI)RX"
+		Grant-ServiceAccess $dependencyStore "(OI)(CI)RX"
+		foreach ($executable in @($nodeExecutable, $ffmpegExecutable, $ffprobeExecutable)) {
+			Grant-ServiceAccess $executable "RX"
+		}
+		foreach ($directory in @($logDirectory, (Join-Path $backendRoot "data"), (Join-Path $backendRoot "prisma"))) {
+			New-Item -ItemType Directory -Force -Path $directory | Out-Null
+			Grant-ServiceAccess $directory "(OI)(CI)M"
+		}
 		Invoke-WinSw "start"
 	}
 	"configure" {
-		New-ServiceRuntime
-		Write-ServiceConfig
+		[xml]$config = Get-Content -LiteralPath $serviceConfig -Raw
+		$config.SelectSingleNode("/service/env[@name='MAINE_BACKEND_LOG_LEVEL']").SetAttribute("value", $LogLevel)
+		$config.Save($serviceConfig)
 		Invoke-WinSw "restart"
 	}
 	"start" {
@@ -184,7 +255,7 @@ switch ($Action) {
 		Invoke-WinSw "restart"
 	}
 	"status" {
-		Invoke-WinSw "status"
+		Get-Service -Name $serviceId
 	}
 	"uninstall" {
 		Invoke-WinSw "stop"
