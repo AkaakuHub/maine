@@ -1,3 +1,4 @@
+import { AdminOnly } from "../../auth/decorators/admin-only.decorator";
 import { Body, Controller, Delete, Get, Post } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { parseSchedule } from "./scan-schedule";
@@ -5,6 +6,7 @@ import { ScanSchedulerService } from "./scan-scheduler.service";
 
 @ApiTags("schedule")
 @Controller("scan/schedule")
+@AdminOnly()
 export class ScheduleController {
 	constructor(private readonly scheduler: ScanSchedulerService) {}
 

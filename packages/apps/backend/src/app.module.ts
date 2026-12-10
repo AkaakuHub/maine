@@ -21,7 +21,7 @@ import { JwtAuthGuard } from "./auth/jwt-auth.guard";
 	imports: [
 		ConfigModule.forRoot({
 			isGlobal: true,
-			envFilePath: [".env.local", ".env"],
+			ignoreEnvFile: true,
 		}),
 		DatabaseModule,
 		AuthModule,

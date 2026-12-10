@@ -2,17 +2,8 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { Injectable } from "@nestjs/common";
 import { createAppLogger } from "../../common/logger";
-import { PrismaService } from "../../common/database/prisma.service";
-import { findFileInVideoDirectories } from "../../libs/fileUtils";
 
 const execFileAsync = promisify(execFile);
-
-interface FilePathValidation {
-	isValid: boolean;
-	fullPath: string;
-	exists: boolean;
-	error?: string;
-}
 
 export interface VideoChapter {
 	id: number;
@@ -38,8 +29,6 @@ interface FFProbeOutput {
 @Injectable()
 export class ChaptersService {
 	private readonly logger = createAppLogger(ChaptersService.name);
-
-	constructor(private readonly prisma: PrismaService) {}
 
 	/**
 	 * 動画ファイルからチャプター情報を抽出
@@ -115,36 +104,5 @@ export class ChaptersService {
 		const secs = seconds % 60;
 
 		return `${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}:${secs.toFixed(3).padStart(6, "0")}`;
-	}
-
-	async getFilePathById(id: string): Promise<string | null> {
-		try {
-			const video = await this.prisma.videoMetadata.findUnique({
-				where: { id },
-				select: { filePath: true },
-			});
-
-			return video?.filePath || null;
-		} catch (error) {
-			this.logger.error("Error getting filePath by id:", error);
-			return null;
-		}
-	}
-
-	/**
-	 * 複数のビデオディレクトリから指定されたファイルパスを検索
-	 */
-	async validateFileExists(filePath: string): Promise<FilePathValidation> {
-		try {
-			return await findFileInVideoDirectories(filePath);
-		} catch (error) {
-			this.logger.error("Error validating file:", error);
-			return {
-				isValid: false,
-				fullPath: "",
-				exists: false,
-				error: "ファイルパスの検証エラー",
-			};
-		}
 	}
 }

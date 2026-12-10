@@ -3,6 +3,7 @@ import { ConfigService } from "@nestjs/config";
 import { PassportStrategy } from "@nestjs/passport";
 import { ExtractJwt, Strategy } from "passport-jwt";
 import { PrismaService } from "../common/database/prisma.service";
+import { isSessionClaims } from "./token-claims";
 
 const ACCESS_TOKEN_COOKIE_NAME = "access_token";
 
@@ -24,7 +25,11 @@ function getTokenFromCookieHeader(cookieHeader?: string): string | null {
 			continue;
 		}
 		const rawValue = rawValueParts.join("=");
-		return decodeURIComponent(rawValue);
+		try {
+			return decodeURIComponent(rawValue);
+		} catch {
+			return null;
+		}
 	}
 
 	return null;
@@ -41,14 +46,6 @@ function canUseCookieAuth(request?: RequestWithCookieAuthFlag): boolean {
 		return false;
 	}
 	return request.allowCookieAuth === true;
-}
-
-interface JwtPayload {
-	sub: string;
-	iat: number;
-	exp: number;
-	username?: string;
-	role?: string;
 }
 
 @Injectable()
@@ -71,12 +68,15 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 				},
 			]),
 			ignoreExpiration: false,
-			secretOrKey: configService.get<string>("JWT_SECRET") as string,
+			secretOrKey: configService.getOrThrow<string>("JWT_SECRET"),
+			algorithms: ["HS256"],
 		});
 	}
 
-	async validate(payload: JwtPayload) {
-		// AuthServiceの代わりに直接PrismaServiceを使用してユーザーを検証
+	async validate(payload: unknown) {
+		if (!isSessionClaims(payload)) {
+			throw new UnauthorizedException("セッションが無効です");
+		}
 		const user = await this.prisma.user.findUnique({
 			where: { id: payload.sub },
 			select: {

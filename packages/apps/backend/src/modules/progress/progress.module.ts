@@ -1,11 +1,11 @@
 import { Module } from "@nestjs/common";
-import { AuthModule } from "../../auth/auth.module";
 import { DatabaseModule } from "../../common/database/database.module";
 import { ProgressController } from "./progress.controller";
 import { ProgressService } from "./progress.service";
+import { MediaModule } from "../media/media.module";
 
 @Module({
-	imports: [DatabaseModule, AuthModule],
+	imports: [DatabaseModule, MediaModule],
 	controllers: [ProgressController],
 	providers: [ProgressService],
 	exports: [ProgressService],

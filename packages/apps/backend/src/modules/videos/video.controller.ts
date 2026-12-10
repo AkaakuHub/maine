@@ -3,7 +3,6 @@ import { extname } from "node:path";
 import { pipeline } from "node:stream/promises";
 import {
 	Controller,
-	ForbiddenException,
 	Get,
 	Headers,
 	HttpException,
@@ -14,24 +13,20 @@ import {
 } from "@nestjs/common";
 import { ApiParam, ApiQuery, ApiResponse, ApiTags } from "@nestjs/swagger";
 import type { Response } from "express";
-import { PermissionsService } from "../../auth/permissions.service";
 import { AllowCookieAuth } from "../../auth/decorators/allow-cookie-auth.decorator";
 import { CurrentUserId } from "../../auth/decorators/current-user-id.decorator";
 import { createAppLogger } from "../../common/logger";
-import { isInVideoDirectory } from "../../libs/fileUtils";
+import { resolveLocalMediaFile } from "../media/local-media-file";
+import { VideoAccessService } from "../media/video-access.service";
 import { VIDEO_MIME_TYPES } from "../../utils/constants";
 import { parseVideoRange } from "./videoRange";
-import { VideosService } from "./videos.service";
 
 @ApiTags("video")
 @Controller("video")
 export class VideoController {
 	private readonly logger = createAppLogger(VideoController.name);
 
-	constructor(
-		private readonly videosService: VideosService,
-		private readonly permissionsService: PermissionsService,
-	) {}
+	constructor(private readonly access: VideoAccessService) {}
 
 	@Get(":id")
 	@AllowCookieAuth()
@@ -47,20 +42,16 @@ export class VideoController {
 		@CurrentUserId() userId: string,
 		@Query("download") isDownload?: string,
 	): Promise<void> {
-		const video = await this.videosService.getVideoStreamSource(id);
-		if (!video || !isInVideoDirectory(video.filePath)) {
-			throw new NotFoundException("動画が見つかりません");
-		}
-		if (
-			!(await this.permissionsService.checkFileAccess(userId, video.filePath))
-		) {
-			throw new ForbiddenException("この動画にアクセスする権限がありません");
-		}
+		const video = await this.access.requireVideo(userId, "id", id);
+		const localPath = await resolveLocalMediaFile(video.filePath);
 
 		try {
-			const file = await open(video.filePath, "r");
+			const file = await open(localPath, "r");
 			try {
-				const { size } = await file.stat();
+				const info = await file.stat();
+				if (!info.isFile())
+					throw new NotFoundException("動画ファイルを開けません");
+				const { size } = info;
 				const partial =
 					range === undefined ? null : parseVideoRange(range, size);
 				res.set({
@@ -100,6 +91,7 @@ export class VideoController {
 				await file.close();
 			}
 		} catch (error) {
+			if (error instanceof HttpException) throw error;
 			const code =
 				error instanceof Error && "code" in error ? error.code : undefined;
 			if (code === "ERR_STREAM_PREMATURE_CLOSE" || code === "ECONNRESET")

@@ -1,10 +1,11 @@
 import { PAGINATION } from "../../utils";
 import { Injectable } from "@nestjs/common";
 import { createAppLogger } from "../../common/logger";
-import type { Prisma } from "@prisma/client";
+import { Prisma, type VideoMetadata } from "@prisma/client";
 import { PrismaService } from "../../common/database/prisma.service";
 import * as fs from "node:fs";
-import { SearchResult } from "../../type";
+import { VideoAccessService } from "../media/video-access.service";
+import type { SearchVideosDto } from "./dto/search-videos.dto";
 
 export interface VideoData {
 	id: string;
@@ -24,45 +25,125 @@ export interface VideoData {
 	watchProgress?: number;
 }
 
-interface ContinueWatchingVideo extends VideoData {
-	watchTime: number;
+type SqliteDate = Date | string | number | bigint;
+type VideoListRow = Omit<
+	VideoMetadata,
+	"lastModified" | "scannedAt" | "metadata_extracted_at"
+> & {
+	lastModified: SqliteDate;
+	scannedAt: SqliteDate;
+	metadata_extracted_at: SqliteDate | null;
 	watchProgress: number;
-	lastWatched: Date | null;
+	watchTime: number | null;
+	lastWatched: SqliteDate | null;
+};
+
+const sortColumns = {
+	title: Prisma.sql`v.title`,
+	fileName: Prisma.sql`v.fileName`,
+	createdAt: Prisma.sql`v.scannedAt`,
+	updatedAt: Prisma.sql`v.lastModified`,
+	duration: Prisma.sql`v.duration`,
+	year: Prisma.sql`v.year`,
+	episode: Prisma.sql`v.episode`,
+};
+
+function asDate(value: SqliteDate): Date {
+	return new Date(typeof value === "bigint" ? Number(value) : value);
+}
+
+function mapListVideo(row: VideoListRow) {
+	return {
+		id: row.id,
+		title: row.title,
+		fileName: row.fileName,
+		filePath: row.filePath,
+		fileSize: Number(row.fileSize),
+		lastModified: asDate(row.lastModified),
+		episode: row.episode,
+		year: row.year?.toString() ?? null,
+		duration: row.duration,
+		scannedAt: asDate(row.scannedAt),
+		thumbnailPath: row.thumbnail_path,
+		metadataExtractedAt:
+			row.metadata_extracted_at === null
+				? null
+				: asDate(row.metadata_extracted_at),
+		watchTime: row.watchTime ?? 0,
+		watchProgress: row.watchProgress,
+		lastWatched: row.lastWatched === null ? null : asDate(row.lastWatched),
+	};
 }
 
 @Injectable()
 export class VideosService {
 	private readonly logger = createAppLogger(VideosService.name);
 
-	constructor(private readonly prisma: PrismaService) {}
+	constructor(
+		private readonly prisma: PrismaService,
+		private readonly access: VideoAccessService,
+	) {}
 
-	getVideoStreamSource(id: string) {
-		return this.prisma.videoMetadata.findUnique({
-			where: { id },
-			select: { filePath: true, fileName: true },
-		});
+	private async listVideos(
+		userId: string,
+		query: SearchVideosDto,
+		continueWatching: boolean,
+	) {
+		const access = await this.access.listingFilter(userId);
+		const term = query.search?.trim();
+		const search = !term
+			? Prisma.empty
+			: query.exactMatch
+				? Prisma.sql`AND v.filePath = ${query.search}`
+				: Prisma.sql`AND (${Prisma.join(
+						[
+							Prisma.sql`instr(lower(v.title), lower(${term})) > 0`,
+							Prisma.sql`instr(lower(v.filePath), lower(${term})) > 0`,
+							Prisma.sql`instr(lower(v.fileName), lower(${term})) > 0`,
+						],
+						" OR ",
+					)})`;
+		const direction =
+			query.sortOrder === "desc" ? Prisma.sql`DESC` : Prisma.sql`ASC`;
+		const ordering = continueWatching
+			? Prisma.sql`p.lastWatched DESC, p.updatedAt DESC`
+			: Prisma.sql`${sortColumns[query.sortBy ?? "title"]} ${direction}, v.scannedAt DESC`;
+		const join = continueWatching
+			? Prisma.sql`JOIN video_progress AS p ON p.filePath = v.filePath AND p.user_id = ${userId}`
+			: Prisma.sql`LEFT JOIN video_progress AS p ON p.filePath = v.filePath AND p.user_id = ${userId}`;
+		const criteria = Prisma.sql`FROM video_metadata AS v ${join} WHERE ${access} ${search}
+			${continueWatching ? Prisma.sql`AND (p.watchTime > 0 OR p.watchProgress > 0)` : Prisma.empty}`;
+		const page = query.page ?? PAGINATION.DEFAULT_PAGE;
+		const limit = query.limit ?? PAGINATION.DEFAULT_LIMIT;
+		const [counts, rows] = await this.prisma.$transaction([
+			this.prisma.$queryRaw<
+				{ total: bigint }[]
+			>`SELECT COUNT(*) AS total ${criteria}`,
+			this.prisma.$queryRaw<VideoListRow[]>`
+				SELECT v.*, coalesce(p.watchProgress, 0) AS watchProgress, p.watchTime, p.lastWatched
+				${criteria} ORDER BY ${ordering}, v.id ASC LIMIT ${limit} OFFSET ${(page - 1) * limit}
+			`,
+		]);
+		const total = Number(counts[0]?.total ?? 0);
+		const videos = rows.map(mapListVideo);
+		return {
+			success: true,
+			videos,
+			totalFound: videos.length,
+			message: `${videos.length}件の動画が見つかりました`,
+			pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+		};
 	}
 
-	async addWatchProgress(
-		userId: string,
-		videos: VideoData[],
-	): Promise<VideoData[]> {
-		if (videos.length === 0) return videos;
+	searchVideos(userId: string, query: SearchVideosDto) {
+		return this.listVideos(userId, query, false);
+	}
 
-		const progress = await this.prisma.videoProgress.findMany({
-			where: {
-				userId,
-				filePath: { in: videos.map((video) => video.filePath) },
-			},
-			select: { filePath: true, watchProgress: true },
-		});
-		const progressByPath = new Map(
-			progress.map((entry) => [entry.filePath, entry.watchProgress]),
-		);
-		return videos.map((video) => ({
-			...video,
-			watchProgress: progressByPath.get(video.filePath) ?? 0,
-		}));
+	getContinueWatchingVideos(
+		userId: string,
+		query: { page?: number; limit?: number },
+	) {
+		return this.listVideos(userId, query, true);
 	}
 
 	async getVideoByIdForApi(id: string) {
@@ -116,131 +197,6 @@ export class VideosService {
 		} catch (error) {
 			this.logger.error("Error getting video by id:", error);
 			return { success: false, error: "Internal server error" };
-		}
-	}
-
-	async searchVideos(
-		query: string,
-		options?: {
-			sortBy?: string;
-			sortOrder?: "asc" | "desc";
-			page?: number;
-			limit?: number;
-		},
-	): Promise<SearchResult> {
-		try {
-			this.logger.debug(`Searching videos with query: "${query}"`);
-
-			// Prismaクエリの構築
-			const where: Prisma.VideoMetadataWhereInput = {};
-
-			if (query?.trim()) {
-				where.OR = [
-					{ title: { contains: query } },
-					{ filePath: { contains: query } },
-					{ fileName: { contains: query } },
-				];
-			}
-
-			// ソート順の構築
-			const sortBy = options?.sortBy || "title";
-			const sortOrder = options?.sortOrder || "asc";
-
-			const orderBy: Array<Record<string, "asc" | "desc">> = [];
-
-			switch (sortBy) {
-				case "title":
-					orderBy.push({ title: sortOrder });
-					break;
-				case "fileName":
-					orderBy.push({ fileName: sortOrder });
-					break;
-				case "createdAt":
-					orderBy.push({ scannedAt: sortOrder });
-					break;
-				case "updatedAt":
-					orderBy.push({ lastModified: sortOrder });
-					break;
-				case "duration":
-					orderBy.push({ duration: sortOrder });
-					break;
-				case "year":
-					orderBy.push({ year: sortOrder });
-					break;
-				case "episode":
-					orderBy.push({ episode: sortOrder });
-					break;
-				default:
-					orderBy.push({ title: "asc" });
-			}
-			orderBy.push({ scannedAt: "desc" }); // 二番目のソート条件
-			orderBy.push({ id: "asc" });
-
-			// ページネーション
-			const page = options?.page || 1;
-			const limit = options?.limit || 20;
-			const skip = (page - 1) * limit;
-
-			// 総件数を取得
-			const totalCount = await this.prisma.videoMetadata.count({ where });
-
-			// ページネーションを適用
-			const takeLimit = Math.min(limit, PAGINATION.MAX_LIMIT);
-
-			// 動画データを取得
-			const videos = await this.prisma.videoMetadata.findMany({
-				where,
-				orderBy,
-				take: takeLimit,
-				skip: skip,
-			});
-
-			this.logger.debug(
-				`Found ${videos.length} videos (total: ${totalCount}, page: ${page}, limit: ${limit})`,
-			);
-
-			// 動画の基本情報を返す（進捗情報は含めない）
-			const videosWithProgress = videos.map((v) => ({
-				id: v.id,
-				title: v.title,
-				fileName: v.fileName,
-				filePath: v.filePath,
-				fileSize: v.fileSize ? Number(v.fileSize) : 0,
-				lastModified: v.lastModified,
-				episode: v.episode,
-				year: v.year ? v.year.toString() : null,
-				duration: v.duration,
-				scannedAt: v.scannedAt,
-				thumbnailPath: v.thumbnail_path,
-				metadataExtractedAt: v.metadata_extracted_at,
-			}));
-
-			this.logger.debug(`Returning ${videosWithProgress.length} videos`);
-
-			// ページネーション情報を計算
-			const pagination = {
-				page,
-				limit,
-				total: totalCount,
-				totalPages: Math.ceil(totalCount / limit),
-			};
-
-			return {
-				success: true,
-				videos: videosWithProgress,
-				totalFound: videosWithProgress.length,
-				message: `${videosWithProgress.length}件の動画が見つかりました（全${totalCount}件中）`,
-				pagination,
-			};
-		} catch (error) {
-			this.logger.error("Error searching videos:", error);
-			return {
-				success: false,
-				videos: [],
-				totalFound: 0,
-				message: "動画の検索に失敗しました",
-				error: error instanceof Error ? error.message : "不明なエラー",
-			};
 		}
 	}
 
@@ -402,112 +358,6 @@ export class VideosService {
 		} catch (error) {
 			this.logger.error("Error getting directories:", error);
 			throw error;
-		}
-	}
-
-	async getContinueWatchingVideos(
-		userId: string,
-		options?: { page?: number; limit?: number },
-	): Promise<SearchResult> {
-		try {
-			const page = Math.max(1, options?.page || 1);
-			const limit = Math.min(
-				options?.limit || PAGINATION.DEFAULT_LIMIT,
-				PAGINATION.MAX_LIMIT,
-			);
-			const skip = (page - 1) * limit;
-
-			const progressWhere: Prisma.VideoProgressWhereInput = {
-				userId,
-				OR: [{ watchProgress: { gt: 0 } }, { watchTime: { gt: 0 } }],
-			};
-
-			const totalCount = await this.prisma.videoProgress.count({
-				where: progressWhere,
-			});
-
-			if (totalCount === 0) {
-				return {
-					success: true,
-					videos: [],
-					totalFound: 0,
-					message: "視聴途中の動画はありません",
-					pagination: {
-						page,
-						limit,
-						total: 0,
-						totalPages: 0,
-					},
-				};
-			}
-
-			const progressEntries = await this.prisma.videoProgress.findMany({
-				where: progressWhere,
-				orderBy: [{ lastWatched: "desc" }, { updatedAt: "desc" }],
-				skip,
-				take: limit,
-			});
-
-			const filePaths = progressEntries.map((entry) => entry.filePath);
-			const videos = await this.prisma.videoMetadata.findMany({
-				where: {
-					filePath: {
-						in: filePaths,
-					},
-				},
-			});
-
-			const videoMap = new Map(videos.map((video) => [video.filePath, video]));
-			const continueVideos: ContinueWatchingVideo[] = [];
-			for (const progress of progressEntries) {
-				const video = videoMap.get(progress.filePath);
-				if (!video) {
-					continue;
-				}
-
-				continueVideos.push({
-					id: video.id,
-					title: video.title,
-					fileName: video.fileName,
-					filePath: video.filePath,
-					fileSize: video.fileSize ? Number(video.fileSize) : 0,
-					duration: video.duration,
-					episode: video.episode,
-					year: video.year ? video.year.toString() : null,
-					lastModified: video.lastModified,
-					scannedAt: video.scannedAt,
-					thumbnailPath: video.thumbnail_path,
-					metadataExtractedAt: video.metadata_extracted_at,
-					watchTime: progress.watchTime ?? 0,
-					watchProgress: progress.watchProgress ?? 0,
-					lastWatched: progress.lastWatched,
-				});
-			}
-
-			return {
-				success: true,
-				videos: continueVideos,
-				totalFound: continueVideos.length,
-				message:
-					continueVideos.length > 0
-						? `${continueVideos.length}件の視聴途中の動画が見つかりました`
-						: "視聴途中の動画はありません",
-				pagination: {
-					page,
-					limit,
-					total: totalCount,
-					totalPages: Math.ceil(totalCount / limit),
-				},
-			};
-		} catch (error) {
-			this.logger.error("Error fetching continue watching videos:", error);
-			return {
-				success: false,
-				videos: [],
-				totalFound: 0,
-				message: "視聴途中の動画の取得に失敗しました",
-				error: error instanceof Error ? error.message : "不明なエラー",
-			};
 		}
 	}
 }

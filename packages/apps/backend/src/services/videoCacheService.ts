@@ -25,6 +25,7 @@ import {
 	type ProcessedVideoRecord,
 } from "./scan/ScanStreamProcessor";
 import { ScanResourceMonitor } from "./scan/ScanResourceMonitor";
+import { loadScanSettings } from "./scan/scanSettingsRepository";
 import { ScanCheckpointManager } from "./scan/ScanCheckpointManager";
 import { ScanProgressCalculator } from "./scan/ScanProgressCalculator";
 import { FFprobeMetadataExtractor } from "./FFprobeMetadataExtractor";
@@ -103,39 +104,8 @@ class VideoCacheService {
 	}
 
 	private async loadScanSettings(): Promise<void> {
-		const savedSettings = await prisma.scanSettings.findUnique({
-			where: { id: "scan_settings" },
-		});
-
-		if (!savedSettings) {
-			return;
-		}
-
-		this.scanSettings = {
-			scanMode: savedSettings.scanMode as "lightweight" | "full",
-			batchSize: savedSettings.batchSize,
-			progressUpdateInterval: savedSettings.progressUpdateInterval,
-			sleepInterval: savedSettings.sleepInterval,
-			processingPriority: savedSettings.processingPriority as
-				| "low"
-				| "normal"
-				| "high",
-			maxConcurrentOperations: savedSettings.maxConcurrentOperations,
-			memoryThresholdMB: savedSettings.memoryThresholdMB,
-			autoPauseOnHighCPU: savedSettings.autoPauseOnHighCPU,
-			autoPauseThreshold: savedSettings.autoPauseThreshold,
-			autoPauseTimeRange: {
-				enabled: false,
-				startHour: savedSettings.autoPauseStartHour,
-				endHour: savedSettings.autoPauseEndHour,
-			},
-			enableDetailedLogging: savedSettings.enableDetailedLogging,
-			showResourceMonitoring: savedSettings.enableResourceMonitoring,
-			enablePerformanceMetrics: true,
-		};
-
+		this.scanSettings = await loadScanSettings();
 		this.resourceMonitor = new ScanResourceMonitor(this.scanSettings);
-		this.initializeStreamProcessorWithPlaylists(this.detectedPlaylists);
 	}
 
 	/**

@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { PermissionsService } from "../../auth/permissions.service";
 import { prisma } from "../../common/database/prisma.service";
+import { VideoAccessService } from "../media/video-access.service";
 import { getPlaylistTimestamp } from "./playlistTimestamp";
 import { PlaylistsController } from "./playlists.controller";
 
@@ -8,7 +9,8 @@ afterEach(() => vi.restoreAllMocks());
 
 it("プレイリストの動画・件数・合計時間を閲覧権限で絞る", async () => {
 	const permissions = new PermissionsService(prisma);
-	const controller = new PlaylistsController(permissions, prisma);
+	const access = new VideoAccessService(prisma, permissions);
+	const controller = new PlaylistsController(access, prisma);
 	const date = new Date("2026-12-01T00:00:00Z");
 	const publicVideo = {
 		id: "visible",
@@ -32,7 +34,7 @@ it("プレイリストの動画・件数・合計時間を閲覧権限で絞る"
 	};
 	vi.spyOn(prisma.playlist, "findMany").mockResolvedValue([playlist]);
 	const readable = vi
-		.spyOn(permissions, "getReadableFilePaths")
+		.spyOn(access, "readablePaths")
 		.mockResolvedValue(new Set([publicVideo.filePath]));
 
 	const result = await controller.getPlaylists("viewer");

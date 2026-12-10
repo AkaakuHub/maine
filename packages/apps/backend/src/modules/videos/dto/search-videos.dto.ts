@@ -1,53 +1,35 @@
 import { Transform } from "class-transformer";
-import {
-	IsBoolean,
-	IsEnum,
-	IsNumber,
-	IsOptional,
-	IsString,
-} from "class-validator";
+import { IsBoolean, IsIn, IsOptional, IsString } from "class-validator";
+import { ContinueWatchingQueryDto } from "./continue-watching.dto";
 
-export class SearchVideosDto {
-	@IsString()
+const sortFields = [
+	"title",
+	"fileName",
+	"createdAt",
+	"updatedAt",
+	"duration",
+	"year",
+	"episode",
+] as const;
+const sortOrders = ["asc", "desc"] as const;
+
+export class SearchVideosDto extends ContinueWatchingQueryDto {
 	@IsOptional()
-	@Transform(({ value }) => value || "")
+	@IsString()
 	search?: string;
 
-	@IsBoolean()
 	@IsOptional()
-	@Transform(({ value }) => value === "true")
+	@Transform(({ value }: { value: unknown }) =>
+		value === "true" ? true : value === "false" ? false : value,
+	)
+	@IsBoolean()
 	exactMatch?: boolean;
 
-	@IsBoolean()
 	@IsOptional()
-	@Transform(({ value }) => value === "true")
-	loadAll?: boolean;
+	@IsIn(sortFields)
+	sortBy?: (typeof sortFields)[number];
 
-	@IsString()
 	@IsOptional()
-	@IsEnum([
-		"title",
-		"fileName",
-		"createdAt",
-		"updatedAt",
-		"duration",
-		"year",
-		"episode",
-	])
-	sortBy?: string;
-
-	@IsString()
-	@IsOptional()
-	@IsEnum(["asc", "desc"])
-	sortOrder?: string;
-
-	@IsNumber()
-	@IsOptional()
-	@Transform(({ value }) => Number.parseInt(value, 10))
-	page?: number;
-
-	@IsNumber()
-	@IsOptional()
-	@Transform(({ value }) => Number.parseInt(value, 10))
-	limit?: number;
+	@IsIn(sortOrders)
+	sortOrder?: (typeof sortOrders)[number];
 }

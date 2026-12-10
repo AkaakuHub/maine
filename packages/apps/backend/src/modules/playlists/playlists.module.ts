@@ -1,10 +1,9 @@
 import { Module } from "@nestjs/common";
 import { PlaylistsController } from "./playlists.controller";
-import { PermissionsService } from "../../auth/permissions.service";
+import { MediaModule } from "../media/media.module";
 
 @Module({
+	imports: [MediaModule],
 	controllers: [PlaylistsController],
-	providers: [PermissionsService],
-	exports: [PermissionsService],
 })
 export class PlaylistsModule {}

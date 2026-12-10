@@ -7,39 +7,20 @@ import {
 } from "@nestjs/common";
 import { createAppLogger } from "../../common/logger";
 import { ApiQuery, ApiResponse, ApiTags } from "@nestjs/swagger";
-import type { SearchVideosDto } from "./dto/search-videos.dto";
+import { SearchVideosDto } from "./dto/search-videos.dto";
 import { ContinueWatchingQueryDto } from "./dto/continue-watching.dto";
-import type { VideoData } from "./videos.service";
 import { VideosService } from "./videos.service";
 import { RolesGuard } from "../../auth/roles.guard";
 import { Roles } from "../../auth/decorators/roles.decorator";
 import { CurrentUserId } from "../../auth/decorators/current-user-id.decorator";
-import { PermissionsService } from "../../auth/permissions.service";
 import { getVideoDirectories } from "../../libs/fileUtils";
-
-type SearchVideosResponse = {
-	success: boolean;
-	videos: VideoData[];
-	totalFound: number;
-	message: string;
-	error?: string;
-	pagination?: {
-		page: number;
-		limit: number;
-		total: number;
-		totalPages: number;
-	};
-};
 
 @ApiTags("videos")
 @Controller("videos")
 export class VideosController {
 	private readonly logger = createAppLogger(VideosController.name);
 
-	constructor(
-		private readonly videosService: VideosService,
-		private readonly permissionsService: PermissionsService,
-	) {}
+	constructor(private readonly videosService: VideosService) {}
 
 	@Get()
 	@ApiQuery({ name: "search", required: false, description: "検索クエリ" })
@@ -52,86 +33,8 @@ export class VideosController {
 	async searchVideos(
 		@Query() query: SearchVideosDto,
 		@CurrentUserId() userId: string,
-	): Promise<SearchVideosResponse> {
-		try {
-			const searchResult = await this.videosService.searchVideos(
-				query.search || "",
-				{
-					sortBy: query.sortBy,
-					sortOrder: query.sortOrder as "asc" | "desc",
-					page: query.page,
-					limit: query.limit,
-				},
-			);
-
-			if (!searchResult.success) {
-				this.logger.error(
-					`Search failed: ${searchResult.message}`,
-					searchResult.error,
-				);
-				throw new BadRequestException({
-					error: searchResult.message,
-					details: searchResult.error,
-				});
-			}
-
-			const readableFilePaths =
-				await this.permissionsService.getReadableFilePaths(
-					userId,
-					searchResult.videos.map((video) => video.filePath),
-				);
-			const accessibleVideos = searchResult.videos.filter((video) =>
-				readableFilePaths.has(video.filePath),
-			);
-
-			// 完全マッチが要求された場合は、アクセス可能な動画の中からさらにフィルタリング
-			if (query.exactMatch && query.search) {
-				const filteredVideos = accessibleVideos.filter(
-					(video) => video.filePath === query.search,
-				);
-
-				const page = query.page || 1;
-				const limit = query.limit || 20;
-				const total = filteredVideos.length;
-				const totalPages = Math.ceil(total / limit);
-
-				return {
-					...searchResult,
-					videos: await this.videosService.addWatchProgress(
-						userId,
-						filteredVideos,
-					),
-					totalFound: filteredVideos.length,
-					message: `${filteredVideos.length}件の動画が見つかりました`,
-					pagination: {
-						page,
-						limit,
-						total,
-						totalPages,
-					},
-				};
-			}
-
-			// 権限チェック済みの動画を返す
-			return {
-				...searchResult,
-				videos: await this.videosService.addWatchProgress(
-					userId,
-					accessibleVideos,
-				),
-				totalFound: accessibleVideos.length,
-				message: `${accessibleVideos.length}件の動画が見つかりました`,
-			};
-		} catch (error) {
-			this.logger.error("Video search error:", error);
-			if (error instanceof BadRequestException) {
-				throw error;
-			}
-			throw new BadRequestException({
-				error: "Internal server error",
-				details: error instanceof Error ? error.message : "Unknown error",
-			});
-		}
+	) {
+		return this.videosService.searchVideos(userId, query);
 	}
 
 	@Get("directories")
@@ -189,13 +92,7 @@ export class VideosController {
 	async getContinueWatching(
 		@Query() query: ContinueWatchingQueryDto,
 		@CurrentUserId() userId: string,
-	): Promise<SearchVideosResponse> {
-		const page = query.page || 1;
-		const limit = query.limit || 20;
-
-		return this.videosService.getContinueWatchingVideos(userId, {
-			page,
-			limit,
-		});
+	) {
+		return this.videosService.getContinueWatchingVideos(userId, query);
 	}
 }

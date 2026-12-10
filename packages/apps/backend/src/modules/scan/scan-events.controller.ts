@@ -1,3 +1,4 @@
+import { AdminOnly } from "../../auth/decorators/admin-only.decorator";
 import { Controller, Get, Head, Res } from "@nestjs/common";
 import { ApiResponse, ApiTags } from "@nestjs/swagger";
 import type { Response } from "express";
@@ -12,6 +13,7 @@ import { SCAN } from "../../utils/constants";
 
 @ApiTags("scan")
 @Controller("scan")
+@AdminOnly()
 export class SseController {
 	@Get("events")
 	@AllowCookieAuth()

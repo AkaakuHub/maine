@@ -57,19 +57,32 @@ export class PermissionsService {
 	): Promise<Set<string>> {
 		if (directories.length === 0) return new Set();
 
+		const grant = await this.getReadGrant(userId);
+		if (grant.isAdmin) return new Set(directories);
+		const granted = new Set(grant.directories);
+
+		return new Set(
+			directories.filter(
+				(directory) =>
+					granted.has(directory) ||
+					this.getParentDirectories(directory).some((parent) =>
+						granted.has(parent),
+					),
+			),
+		);
+	}
+
+	async getReadGrant(
+		userId: string,
+	): Promise<{ isAdmin: boolean; directories: string[] }> {
 		const user = await this.prisma.user.findUnique({
 			where: { id: userId },
 			select: { role: true },
 		});
 
 		if (user?.role === "ADMIN") {
-			return new Set(directories);
+			return { isAdmin: true, directories: [] };
 		}
-
-		const candidates = directories.map((directory) => [
-			directory,
-			...this.getParentDirectories(directory),
-		]);
 		const permissions = await this.prisma.permission.findMany({
 			where: {
 				userId,
@@ -78,14 +91,10 @@ export class PermissionsService {
 			select: { directoryPath: true },
 		});
 
-		const granted = new Set(
-			permissions.map((permission) => permission.directoryPath),
-		);
-		return new Set(
-			candidates
-				.filter((paths) => paths.some((path) => granted.has(path)))
-				.map(([directory]) => directory),
-		);
+		return {
+			isAdmin: false,
+			directories: permissions.map((permission) => permission.directoryPath),
+		};
 	}
 
 	/**

@@ -1,76 +1,36 @@
 import { Body, Controller, Get, Post, Put } from "@nestjs/common";
-import { createAppLogger } from "../../common/logger";
-import { ApiResponse, ApiTags } from "@nestjs/swagger";
-import { ScanSettingsService } from "./scan-settings.service";
-import type { ScanSettings } from "./scan-settings.service";
+import { AdminOnly } from "../../auth/decorators/admin-only.decorator";
+import {
+	loadScanSettings,
+	saveScanSettings,
+} from "../../services/scan/scanSettingsRepository";
+import { DEFAULT_SCAN_SETTINGS } from "../../types/scanSettings";
+import { UpdateScanSettingsDto } from "./scan-settings.dto";
 
-@ApiTags("scan")
 @Controller("scan/settings")
+@AdminOnly()
 export class ScanSettingsController {
-	private readonly logger = createAppLogger(ScanSettingsController.name);
-
-	constructor(private readonly scanSettingsService: ScanSettingsService) {}
-
 	@Get()
-	@ApiResponse({ status: 200, description: "スキャン設定取得" })
 	async getScanSettings() {
-		try {
-			const settings = this.scanSettingsService.getScanSettings();
-			return {
-				success: true,
-				settings,
-			};
-		} catch (error) {
-			this.logger.error("Failed to get scan settings:", error);
-			return {
-				success: false,
-				error: "スキャン設定の取得に失敗しました",
-				details: error instanceof Error ? error.message : "不明なエラー",
-			};
-		}
+		return { success: true, settings: await loadScanSettings() };
 	}
 
 	@Post()
-	@ApiResponse({ status: 200, description: "スキャン設定更新" })
-	async updateScanSettings(@Body() settings: Partial<ScanSettings>) {
-		try {
-			const result =
-				await this.scanSettingsService.updateScanSettings(settings);
-
-			return {
-				success: true,
-				message: "スキャン設定が正常に更新されました",
-				settings: result,
-			};
-		} catch (error) {
-			this.logger.error("Failed to update scan settings:", error);
-			return {
-				success: false,
-				error: "スキャン設定の更新に失敗しました",
-				details: error instanceof Error ? error.message : "不明なエラー",
-			};
-		}
+	async updateScanSettings(@Body() update: UpdateScanSettingsDto) {
+		const current = await loadScanSettings();
+		const changes = Object.fromEntries(
+			Object.entries(update).filter(
+				([, value]) => value !== undefined && value !== null,
+			),
+		);
+		const settings = { ...current, ...changes };
+		await saveScanSettings(settings);
+		return { success: true, settings: await loadScanSettings() };
 	}
 
 	@Put()
-	@ApiResponse({ status: 200, description: "スキャン設定リセット" })
 	async resetScanSettings() {
-		try {
-			const defaultSettings =
-				await this.scanSettingsService.resetScanSettings();
-
-			return {
-				success: true,
-				message: "スキャン設定がデフォルトにリセットされました",
-				settings: defaultSettings,
-			};
-		} catch (error) {
-			this.logger.error("Failed to reset scan settings:", error);
-			return {
-				success: false,
-				error: "スキャン設定のリセットに失敗しました",
-				details: error instanceof Error ? error.message : "不明なエラー",
-			};
-		}
+		await saveScanSettings(DEFAULT_SCAN_SETTINGS);
+		return { success: true, settings: await loadScanSettings() };
 	}
 }

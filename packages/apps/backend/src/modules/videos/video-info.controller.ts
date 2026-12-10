@@ -4,22 +4,18 @@ import {
 	Param,
 	HttpException,
 	HttpStatus,
-	ForbiddenException,
 } from "@nestjs/common";
-import { createAppLogger } from "../../common/logger";
 import { VideosService } from "./videos.service";
 import { ApiTags, ApiParam, ApiResponse } from "@nestjs/swagger";
-import { PermissionsService } from "../../auth/permissions.service";
+import { VideoAccessService } from "../media/video-access.service";
 import { CurrentUserId } from "../../auth/decorators/current-user-id.decorator";
 
 @ApiTags("videos")
 @Controller("videos")
 export class VideoInfoController {
-	private readonly logger = createAppLogger(VideoInfoController.name);
-
 	constructor(
 		private readonly videosService: VideosService,
-		private readonly permissionsService: PermissionsService,
+		private readonly access: VideoAccessService,
 	) {}
 
 	@Get("by-id/:id")
@@ -39,17 +35,7 @@ export class VideoInfoController {
 			);
 		}
 
-		const hasAccess = await this.permissionsService.checkFileAccess(
-			userId,
-			result.video.filePath,
-		);
-
-		if (!hasAccess) {
-			this.logger.warn(
-				`User ${userId} attempted to access video without permission: ${result.video.filePath}`,
-			);
-			throw new ForbiddenException("この動画にアクセスする権限がありません");
-		}
+		await this.access.authorise(userId, result.video);
 
 		return result;
 	}

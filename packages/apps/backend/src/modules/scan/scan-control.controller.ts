@@ -1,3 +1,4 @@
+import { AdminOnly } from "../../auth/decorators/admin-only.decorator";
 import { Body, Controller, Get, Post, Res } from "@nestjs/common";
 import { createAppLogger } from "../../common/logger";
 import { ApiResponse, ApiTags } from "@nestjs/swagger";
@@ -13,6 +14,7 @@ interface ControlRequestBody {
 
 @ApiTags("scan")
 @Controller("scan/control")
+@AdminOnly()
 export class ScanControlController {
 	private readonly logger = createAppLogger(ScanControlController.name);
 

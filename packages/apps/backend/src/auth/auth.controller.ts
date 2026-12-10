@@ -1,12 +1,13 @@
 import {
-	Controller,
-	Post,
 	Body,
+	Controller,
 	Get,
+	Post,
 	Request,
-	BadRequestException,
 	Res,
+	UseGuards,
 } from "@nestjs/common";
+import { ThrottlerGuard } from "@nestjs/throttler";
 import type { Response } from "express";
 import type { RequestWithUser } from "./types/request.types";
 import { AuthService } from "./auth.service";
@@ -67,17 +68,11 @@ export class AuthController {
 
 	@Post("first-user")
 	@Public()
+	@UseGuards(ThrottlerGuard)
 	async registerFirstUser(
 		@Body() firstUserDto: FirstUserDto,
 		@Res({ passthrough: true }) response: Response,
 	) {
-		// 既存ユーザーがいる場合は最初のユーザー登録を許可しない
-		const hasExistingUsers = await this.authService.hasExistingUsers();
-		if (hasExistingUsers) {
-			throw new BadRequestException("既にユーザーが存在します");
-		}
-
-		// 最初のユーザー登録（自動的に管理者に）
 		const authResult = await this.authService.registerFirstUser(firstUserDto);
 		this.setAuthCookie(response, authResult.access_token);
 		return authResult;
@@ -85,6 +80,7 @@ export class AuthController {
 
 	@Post("register")
 	@Public()
+	@UseGuards(ThrottlerGuard)
 	async register(
 		@Body() registerDto: RegisterDto,
 		@Res({ passthrough: true }) response: Response,
@@ -96,12 +92,14 @@ export class AuthController {
 
 	@Post("challenge")
 	@Public()
+	@UseGuards(ThrottlerGuard)
 	async createChallenge(@Body() challengeDto: ChallengeRequestDto) {
 		return this.authService.createLoginChallenge(challengeDto.username);
 	}
 
 	@Post("login")
 	@Public()
+	@UseGuards(ThrottlerGuard)
 	async login(
 		@Body() loginDto: LoginDto,
 		@Res({ passthrough: true }) response: Response,

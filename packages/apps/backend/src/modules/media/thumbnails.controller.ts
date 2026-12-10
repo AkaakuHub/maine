@@ -1,80 +1,38 @@
-import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { Controller, Get, NotFoundException, Param, Res } from "@nestjs/common";
 import { join } from "node:path";
-import {
-	BadRequestException,
-	Controller,
-	Get,
-	Param,
-	Res,
-} from "@nestjs/common";
-import { ApiResponse, ApiTags } from "@nestjs/swagger";
 import type { Response } from "express";
 import { AllowCookieAuth } from "../../auth/decorators/allow-cookie-auth.decorator";
-import { createAppLogger } from "../../common/logger";
+import { CurrentUserId } from "../../auth/decorators/current-user-id.decorator";
+import { MEDIA } from "../../utils/constants";
+import { readLocalMediaFile } from "./local-media-file";
+import { VideoAccessService } from "./video-access.service";
 
-@ApiTags("media")
 @Controller("thumbnails")
 export class ThumbnailsController {
-	private readonly logger = createAppLogger(ThumbnailsController.name);
+	constructor(private readonly access: VideoAccessService) {}
 
-	@Get("*path")
+	@Get(":name")
 	@AllowCookieAuth()
-	@ApiResponse({ status: 200, description: "サムネイル画像配信" })
-	@ApiResponse({ status: 400, description: "無効なパス" })
-	@ApiResponse({ status: 404, description: "サムネイルが見つからない" })
-	async getThumbnail(@Param("path") path: string, @Res() response: Response) {
-		try {
-			const thumbnailPath = Array.isArray(path) ? path.join("/") : path;
+	async getThumbnail(
+		@Param("name") name: string,
+		@CurrentUserId() userId: string,
+		@Res() response: Response,
+	) {
+		const match = /^([a-z0-9_-]+)\.webp$/i.exec(name);
+		if (!match) throw new NotFoundException("サムネイルが見つかりません");
+		const video = await this.access.requireVideo(userId, "id", match[1]);
+		if (video.thumbnail_path !== name)
+			throw new NotFoundException("サムネイルが見つかりません");
 
-			// セキュリティ: パストラバーサル攻撃を防ぐ
-			if (thumbnailPath.includes("..") || thumbnailPath.includes("~")) {
-				throw new BadRequestException({
-					error: "Invalid path",
-				});
-			}
-
-			// サムネイルファイルの絶対パス（バックエンド専用ディレクトリ）
-			const fullThumbnailPath = join(
-				process.cwd(),
-				"data",
-				"thumbnails",
-				thumbnailPath,
-			);
-
-			// ファイル存在チェック
-			if (!existsSync(fullThumbnailPath)) {
-				throw new BadRequestException({
-					error: "Thumbnail not found",
-				});
-			}
-
-			// WebPファイルかチェック
-			if (!fullThumbnailPath.toLowerCase().endsWith(".webp")) {
-				throw new BadRequestException({
-					error: "Only WebP thumbnails are supported",
-				});
-			}
-
-			// ファイル読み取り
-			const fileBuffer = await readFile(fullThumbnailPath);
-
-			// WebP画像として配信
-			response.status(200);
-			response.set({
+		const file = await readLocalMediaFile(
+			join(process.cwd(), "data", "thumbnails", name),
+			MEDIA.MAX_THUMBNAIL_BYTES,
+		);
+		response
+			.set({
 				"Content-Type": "image/webp",
-				"Cache-Control": "public, max-age=86400, immutable", // 24時間キャッシュ
-				"Content-Length": fileBuffer.length.toString(),
-			});
-
-			return response.send(new Uint8Array(fileBuffer));
-		} catch (error) {
-			this.logger.error("Thumbnail serving error", error);
-
-			throw new BadRequestException({
-				error: "Failed to serve thumbnail",
-				details: error instanceof Error ? error.message : String(error),
-			});
-		}
+				"Cache-Control": "private, no-store",
+			})
+			.send(file);
 	}
 }

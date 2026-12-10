@@ -1,14 +1,19 @@
-import { Transform } from "class-transformer";
-import { IsNumber, IsOptional } from "class-validator";
+import { Type } from "class-transformer";
+import { IsInt, IsOptional, Max, Min } from "class-validator";
+import { PAGINATION } from "../../../utils/constants";
 
 export class ContinueWatchingQueryDto {
-	@IsNumber()
 	@IsOptional()
-	@Transform(({ value }) => Number.parseInt(value, 10))
+	@Type(() => Number)
+	@IsInt()
+	@Min(PAGINATION.DEFAULT_PAGE)
+	@Max(PAGINATION.MAX_PAGE)
 	page?: number;
 
-	@IsNumber()
 	@IsOptional()
-	@Transform(({ value }) => Number.parseInt(value, 10))
+	@Type(() => Number)
+	@IsInt()
+	@Min(1)
+	@Max(PAGINATION.MAX_LIMIT)
 	limit?: number;
 }

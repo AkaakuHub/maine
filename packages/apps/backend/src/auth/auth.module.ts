@@ -2,6 +2,8 @@ import { Module } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { JwtModule } from "@nestjs/jwt";
 import { PassportModule } from "@nestjs/passport";
+import { ThrottlerModule } from "@nestjs/throttler";
+import { AUTH } from "../utils/constants";
 import { AuthService } from "./auth.service";
 import { AuthController } from "./auth.controller";
 import { JwtStrategy } from "./jwt.strategy";
@@ -14,6 +16,9 @@ import { DatabaseModule } from "../common/database/database.module";
 		ConfigModule,
 		DatabaseModule,
 		PassportModule,
+		ThrottlerModule.forRoot([
+			{ ttl: AUTH.RATE_LIMIT_WINDOW_MS, limit: AUTH.RATE_LIMIT_ATTEMPTS },
+		]),
 		JwtModule.registerAsync({
 			imports: [ConfigModule],
 			inject: [ConfigService],

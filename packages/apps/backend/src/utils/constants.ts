@@ -5,6 +5,7 @@
 // ページネーション関連
 export const PAGINATION = {
 	DEFAULT_PAGE: 1,
+	MAX_PAGE: 1_000_000,
 	DEFAULT_LIMIT: 20, // パフォーマンス向上のため20に削減
 	MAX_LIMIT: 100,
 	MIN_LIMIT: 1,
@@ -100,6 +101,16 @@ export const FFPROBE = {
 	FFMPEG_TIMEOUT_MS: 60000, // 60秒
 } as const;
 export const MILLISECONDS_PER_SECOND = 1_000;
+
+export const MEDIA = {
+	MAX_THUMBNAIL_BYTES: 2 * 1024 * 1024,
+	MAX_SIDECAR_BYTES: 4 * 1024 * 1024,
+} as const;
+
+export const AUTH = {
+	RATE_LIMIT_WINDOW_MS: 60_000,
+	RATE_LIMIT_ATTEMPTS: 60,
+} as const;
 
 export const VIDEO_MIME_TYPES: Readonly<Record<string, string>> = {
 	".mp4": "video/mp4",

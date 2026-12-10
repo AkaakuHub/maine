@@ -7,10 +7,11 @@ import {
 } from "@nestjs/common";
 import { createAppLogger } from "../../common/logger";
 import { ApiTags, ApiParam, ApiResponse } from "@nestjs/swagger";
-import { PermissionsService } from "../../auth/permissions.service";
+import { VideoAccessService } from "../media/video-access.service";
+import { readLocalMediaFile } from "../media/local-media-file";
+import { MEDIA } from "../../utils/constants";
 import { CurrentUserId } from "../../auth/decorators/current-user-id.decorator";
 import { PrismaService } from "../../common/database/prisma.service";
-import { readFile } from "node:fs/promises";
 import * as path from "node:path";
 import { getPlaylistTimestamp } from "./playlistTimestamp";
 
@@ -20,7 +21,7 @@ export class PlaylistsController {
 	private readonly logger = createAppLogger(PlaylistsController.name);
 
 	constructor(
-		private readonly permissionsService: PermissionsService,
+		private readonly access: VideoAccessService,
 		private readonly prisma: PrismaService,
 	) {}
 
@@ -30,17 +31,16 @@ export class PlaylistsController {
 	}): Promise<number> {
 		const { dir, name } = path.parse(video.filePath);
 		try {
-			const content = await readFile(
+			const content = await readLocalMediaFile(
 				path.join(dir, `${name}.info.json`),
-				"utf8",
+				MEDIA.MAX_SIDECAR_BYTES,
 			);
-			const info: unknown = JSON.parse(content);
+			const info: unknown = JSON.parse(content.toString("utf8"));
 			return getPlaylistTimestamp(info, video.lastModified);
 		} catch (error) {
 			if (!(
-				error instanceof Error &&
-				"code" in error &&
-				error.code === "ENOENT"
+				error instanceof HttpException &&
+				error.getStatus() === HttpStatus.NOT_FOUND
 			)) {
 				this.logger.warn(
 					`Failed to read playlist timestamp for ${video.filePath}`,
@@ -80,7 +80,7 @@ export class PlaylistsController {
 				},
 			});
 
-			const readable = await this.permissionsService.getReadableFilePaths(
+			const readable = await this.access.readablePaths(
 				userId,
 				playlists.flatMap((playlist) =>
 					playlist.videos.map(({ video }) => video.filePath),
@@ -154,7 +154,7 @@ export class PlaylistsController {
 				);
 			}
 
-			const readable = await this.permissionsService.getReadableFilePaths(
+			const readable = await this.access.readablePaths(
 				userId,
 				playlist.videos.map(({ video }) => video.filePath),
 			);
