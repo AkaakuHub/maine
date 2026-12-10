@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { useMemo } from "react";
 import { SafeDateDisplay } from "../../components/common/SafeDateDisplay";
-import { useScanProgress } from "../../hooks/useScanProgress";
+import type { useScanProgress } from "../../hooks/useScanProgress";
 import { cn } from "../../libs/utils";
 import { ScanControlButtons } from "./ScanControlButtons";
 
@@ -28,6 +28,7 @@ const formatDuration = (seconds: number): string => {
 };
 
 interface ScanProgressBarProps {
+	scanProgress: ReturnType<typeof useScanProgress>;
 	className?: string;
 	showDetails?: boolean;
 	showControls?: boolean;
@@ -39,12 +40,11 @@ interface ScanProgressBarProps {
  * SSEを通じてスキャン進捗をリアルタイム表示します
  */
 export function ScanProgressBar({
+	scanProgress,
 	className,
 	showDetails = true,
 	showControls = false,
 }: ScanProgressBarProps) {
-	const scanProgress = useScanProgress();
-
 	// 進捗バーの色とアイコンを決定
 	const progressStyle = useMemo(() => {
 		if (scanProgress.error) {
@@ -154,7 +154,11 @@ export function ScanProgressBar({
 					<div className="flex items-center gap-3">
 						{/* スキャン制御ボタン */}
 						{showControls && (
-							<ScanControlButtons size="sm" showLabels={false} />
+							<ScanControlButtons
+								scanProgress={scanProgress}
+								size="sm"
+								showLabels={false}
+							/>
 						)}
 
 						{/* 進捗パーセンテージ */}

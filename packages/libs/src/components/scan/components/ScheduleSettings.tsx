@@ -1,4 +1,4 @@
-import { ToggleButton } from "../../../components/ui/RadioGroup";
+import { Switch } from "../../../components/ui/Switch";
 import {
 	SCHEDULE_INTERVAL_LABELS,
 	SCHEDULE_SETTINGS_CONSTRAINTS,
@@ -29,18 +29,16 @@ export function ScheduleSettings({
 				<div className="p-6">
 					{/* 有効/無効切り替え */}
 					<div className="flex items-center justify-between p-4 bg-surface rounded-lg border border-border/20">
-						<div>
-							<div className="font-medium text-text-primary mb-1">
-								定期実行スケジュール
-							</div>
-							<div className="text-sm text-text-secondary">
-								指定した間隔で自動的にスキャンを実行します
-							</div>
-						</div>
-						<ToggleButton
+						<label
+							htmlFor="schedule-enabled"
+							className="font-medium text-text-primary"
+						>
+							定期走査
+						</label>
+						<Switch
+							id="schedule-enabled"
 							checked={settings.enabled}
-							onToggle={(checked) => updateSetting("enabled", checked)}
-							variant="checkbox"
+							onCheckedChange={(checked) => updateSetting("enabled", checked)}
 						/>
 					</div>
 
@@ -241,18 +239,18 @@ export function ScheduleSettings({
 					</h4>
 					<div className="space-y-4">
 						<div className="flex items-center justify-between">
-							<div>
-								<div className="text-sm font-medium text-text-primary">
-									手動実行中はスキップ
-								</div>
-								<div className="text-xs text-text-muted">
-									手動スキャンが実行中の場合、自動実行をスキップします
-								</div>
-							</div>
-							<ToggleButton
+							<label
+								htmlFor="schedule-skip-running"
+								className="text-sm font-medium text-text-primary"
+							>
+								手動走査中はスキップ
+							</label>
+							<Switch
+								id="schedule-skip-running"
 								checked={settings.skipIfRunning}
-								onToggle={(checked) => updateSetting("skipIfRunning", checked)}
-								variant="checkbox"
+								onCheckedChange={(checked) =>
+									updateSetting("skipIfRunning", checked)
+								}
 							/>
 						</div>
 

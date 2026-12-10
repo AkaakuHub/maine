@@ -1,5 +1,6 @@
 import { Calendar, Loader2, Save } from "lucide-react";
 import { cn } from "../../libs/utils";
+import Button from "../ui/Button";
 import { MessageDisplay } from "./components/MessageDisplay";
 import { ScheduleSettings } from "./components/ScheduleSettings";
 import { ScheduleStatus } from "./components/ScheduleStatus";
@@ -54,8 +55,10 @@ export function ScanSchedulePanel({ className }: ScanSchedulePanelProps) {
 				</h3>
 
 				<div className="flex items-center gap-2">
-					<button
+					<Button
 						type="button"
+						size="sm"
+						loading={isSaving}
 						onClick={saveSettings}
 						disabled={
 							isSaving ||
@@ -63,15 +66,11 @@ export function ScanSchedulePanel({ className }: ScanSchedulePanelProps) {
 							(settings.interval === "weekly" &&
 								settings.weeklyDays.length === 0)
 						}
-						className="text-text-inverse flex items-center gap-2 px-3 py-1.5 text-sm bg-primary text-primary-foreground rounded hover:bg-primary/90 disabled:opacity-50"
+						className="gap-2"
 					>
-						{isSaving ? (
-							<Loader2 className="h-3 w-3 animate-spin" />
-						) : (
-							<Save className="h-3 w-3" />
-						)}
+						{!isSaving && <Save aria-hidden="true" className="h-3 w-3" />}
 						保存
-					</button>
+					</Button>
 				</div>
 			</div>
 
@@ -87,13 +86,9 @@ export function ScanSchedulePanel({ className }: ScanSchedulePanelProps) {
 					<ScheduleSettings settings={settings} updateSetting={updateSetting} />
 				</fieldset>
 			) : (
-				<button
-					type="button"
-					onClick={reload}
-					className="rounded border border-border px-3 py-1.5"
-				>
+				<Button type="button" onClick={reload} variant="secondary" size="sm">
 					再読み込み
-				</button>
+				</Button>
 			)}
 		</div>
 	);

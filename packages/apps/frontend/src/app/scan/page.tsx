@@ -143,7 +143,11 @@ function ScanManagementContent() {
 							</div>
 
 							{/* 進捗バー */}
-							<ScanProgressBar showDetails={true} showControls={false} />
+							<ScanProgressBar
+								scanProgress={scanProgress}
+								showDetails={true}
+								showControls={false}
+							/>
 
 							{/* スキップ統計情報 */}
 							{scanProgress.skipStats && (
@@ -220,7 +224,11 @@ function ScanManagementContent() {
 								<div className="mt-4 pt-4 border-t border-border">
 									<div className="flex items-center justify-between">
 										<span className="text-sm text-text-secondary">制御</span>
-										<ScanControlButtons size="md" showLabels={true} />
+										<ScanControlButtons
+											scanProgress={scanProgress}
+											size="md"
+											showLabels={true}
+										/>
 									</div>
 								</div>
 							)}

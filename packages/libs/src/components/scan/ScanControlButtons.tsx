@@ -1,9 +1,10 @@
 import { Loader2, Pause, Play, Square } from "lucide-react";
 import { useState } from "react";
-import { useScanProgress } from "../../hooks/useScanProgress";
+import type { useScanProgress } from "../../hooks/useScanProgress";
 import { cn } from "../../libs/utils";
 
 interface ScanControlButtonsProps {
+	scanProgress: ReturnType<typeof useScanProgress>;
 	className?: string;
 	size?: "sm" | "md" | "lg";
 	showLabels?: boolean;
@@ -15,11 +16,11 @@ interface ScanControlButtonsProps {
  * pause/resume/cancel機能を提供
  */
 export function ScanControlButtons({
+	scanProgress,
 	className,
 	size = "md",
 	showLabels = true,
 }: ScanControlButtonsProps) {
-	const scanProgress = useScanProgress();
 	const [loading, setLoading] = useState<string | null>(null);
 
 	// ボタンサイズのスタイル
