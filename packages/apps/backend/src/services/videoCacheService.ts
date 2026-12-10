@@ -30,6 +30,7 @@ import { ScanCheckpointManager } from "./scan/ScanCheckpointManager";
 import { ScanProgressCalculator } from "./scan/ScanProgressCalculator";
 import { FFprobeMetadataExtractor } from "./FFprobeMetadataExtractor";
 import { ThumbnailGenerator } from "./ThumbnailGenerator";
+import { getPlaylistMembershipChange } from "./scan/playlistMembership";
 type ScanResult = {
 	success: boolean;
 	outcome: "completed" | "failed" | "cancelled";
@@ -287,7 +288,7 @@ class VideoCacheService {
 		changedFiles: VideoFile[];
 		newFiles: VideoFile[];
 		unchangedRecords: ProcessedVideoRecord[];
-		playlistChanges: Set<string>;
+		previousPlaylists: Map<string, string[]>;
 		existingIdByPath: Map<string, string>;
 	}> {
 		// 既存レコードを一括取得（プレイリスト情報も含める）
@@ -304,15 +305,7 @@ class VideoCacheService {
 				thumbnail_path: true,
 				lastModified: true,
 				playlists: {
-					select: {
-						playlist: {
-							select: {
-								id: true,
-								name: true,
-								path: true,
-							},
-						},
-					},
+					select: { playlistId: true },
 				},
 			},
 		});
@@ -323,11 +316,16 @@ class VideoCacheService {
 		const existingRecordsByPath = new Map(
 			existingRecords.map((record) => [record.filePath, record]),
 		);
+		const previousPlaylists = new Map(
+			existingRecords.map(({ filePath, playlists }) => [
+				filePath,
+				playlists.map(({ playlistId }) => playlistId),
+			]),
+		);
 
 		const changedFiles: VideoFile[] = [];
 		const newFiles: VideoFile[] = [];
 		const unchangedRecords: ProcessedVideoRecord[] = [];
-		const playlistChanges = new Set<string>();
 
 		// 各ファイルの変更状態をチェック
 		for (const videoFile of allVideoFiles) {
@@ -350,17 +348,6 @@ class VideoCacheService {
 					videoFile.filePath,
 					this.detectedPlaylists,
 				);
-				const previousPlaylistIds = existingRecord.playlists.map(
-					({ playlist }) => playlist.id,
-				);
-				if (
-					playlist
-						? previousPlaylistIds.length !== 1 ||
-							previousPlaylistIds[0] !== playlist.id
-						: previousPlaylistIds.length > 0
-				) {
-					playlistChanges.add(videoFile.filePath);
-				}
 				unchangedRecords.push({
 					...existingRecord,
 					fileSize: videoFile.fileSize,
@@ -375,7 +362,7 @@ class VideoCacheService {
 			changedFiles: [...changedFiles, ...newFiles], // 変更ファイル + 新規ファイル
 			newFiles,
 			unchangedRecords,
-			playlistChanges,
+			previousPlaylists,
 			existingIdByPath,
 		};
 	}
@@ -412,7 +399,7 @@ class VideoCacheService {
 			changedFiles,
 			newFiles,
 			unchangedRecords,
-			playlistChanges,
+			previousPlaylists,
 			existingIdByPath,
 		} = await this.detectFileChanges(allVideoFiles);
 
@@ -458,7 +445,7 @@ class VideoCacheService {
 		deletedFilesCount = await this.performDatabaseUpdate(
 			allDbRecords,
 			new Set(processedDbRecords.map((record) => record.filePath)),
-			playlistChanges,
+			previousPlaylists,
 			existingIdByPath,
 			scanId,
 		);
@@ -615,23 +602,11 @@ class VideoCacheService {
 
 				// サムネイル生成（既に取得したメタデータを使用）
 				let thumbnailPath: string | null = null;
-				if (this.scanSettings.scanMode !== "lightweight" && extractedMetadata) {
-					try {
-						const thumbnailResult =
-							await this.thumbnailGenerator.generateThumbnail(
-								videoFile.filePath,
-								recordId,
-								extractedMetadata,
-							);
-						if (thumbnailResult.success) {
-							thumbnailPath = thumbnailResult.relativePath;
-						}
-					} catch (error) {
-						this.logger.warn(
-							`サムネイル生成失敗 ${videoFile.filePath}:`,
-							error,
-						);
-					}
+				if (extractedMetadata) {
+					thumbnailPath = await this.thumbnailGenerator.generateThumbnail(
+						extractedMetadata,
+						recordId,
+					);
 				}
 
 				// プレイリストの割り当て
@@ -684,7 +659,7 @@ class VideoCacheService {
 	private async performDatabaseUpdate(
 		allDbRecords: ProcessedVideoRecord[],
 		metadataChanges: Set<string>,
-		playlistChanges: Set<string>,
+		previousPlaylists: Map<string, string[]>,
 		existingIdByPath: Map<string, string>,
 		scanId: string,
 	): Promise<number> {
@@ -727,11 +702,16 @@ class VideoCacheService {
 			.filter((id): id is string => Boolean(id));
 
 		const dbBatchSize = Math.max(1, this.scanSettings.batchSize);
-		const recordsToWrite = uniqueRecords.filter(
-			(record) =>
-				metadataChanges.has(record.filePath) ||
-				playlistChanges.has(record.filePath),
-		);
+		const recordsToWrite = uniqueRecords.flatMap((record) => {
+			const membership = getPlaylistMembershipChange(
+				previousPlaylists.get(record.filePath) ?? [],
+				record.playlistId,
+			);
+			const updateMetadata = metadataChanges.has(record.filePath);
+			return updateMetadata || membership
+				? [{ record, updateMetadata, membership }]
+				: [];
+		});
 		const recordChunks = this.chunkRecords(recordsToWrite, dbBatchSize);
 		let processedDbCount = 0;
 
@@ -739,67 +719,47 @@ class VideoCacheService {
 			await this.checkScanControl(scanId);
 			await prisma.$transaction(
 				async (tx: Prisma.TransactionClient) => {
-					for (const record of chunk) {
+					for (const { record, updateMetadata, membership } of chunk) {
 						this.scanSignal?.throwIfAborted();
-						if (metadataChanges.has(record.filePath)) {
+						if (updateMetadata) {
+							const metadata = {
+								fileName: record.fileName,
+								title: record.title,
+								fileSize: BigInt(record.fileSize),
+								episode: record.episode,
+								year: record.year,
+								duration: record.duration,
+								thumbnail_path: record.thumbnailPath,
+								lastModified: record.lastModified,
+								metadata_extracted_at: record.duration ? new Date() : null,
+							};
 							await tx.videoMetadata.upsert({
 								where: { filePath: record.filePath },
-								update: {
-									filePath: record.filePath,
-									fileName: record.fileName,
-									title: record.title,
-									fileSize: BigInt(record.fileSize),
-									episode: record.episode,
-									year: record.year,
-									duration: record.duration,
-									thumbnail_path: record.thumbnailPath,
-									lastModified: record.lastModified,
-									metadata_extracted_at: record.duration ? new Date() : null,
-								},
+								update: metadata,
 								create: {
+									...metadata,
 									id: record.id,
 									filePath: record.filePath,
-									fileName: record.fileName,
-									title: record.title,
-									fileSize: BigInt(record.fileSize),
-									episode: record.episode,
-									year: record.year,
-									duration: record.duration,
-									thumbnail_path: record.thumbnailPath,
-									lastModified: record.lastModified,
-									metadata_extracted_at: record.duration ? new Date() : null,
 								},
 							});
 						}
 
-						if (record.playlistId) {
-							const existingRelation = await tx.videoPlaylist.findFirst({
+						if (membership?.add) {
+							await tx.videoPlaylist.create({
+								data: {
+									videoMetadataId: record.id,
+									playlistId: membership.add,
+								},
+							});
+						}
+						if (membership?.remove.length) {
+							await tx.videoPlaylist.deleteMany({
 								where: {
 									videoMetadataId: record.id,
-									playlistId: record.playlistId,
+									playlistId: { in: membership.remove },
 								},
 							});
-
-							if (!existingRelation) {
-								await tx.videoPlaylist.create({
-									data: {
-										videoMetadataId: record.id,
-										playlistId: record.playlistId,
-									},
-								});
-							}
 						}
-
-						await tx.videoPlaylist.deleteMany({
-							where: {
-								videoMetadataId: record.id,
-								playlistId: record.playlistId
-									? {
-											not: record.playlistId,
-										}
-									: undefined,
-							},
-						});
 					}
 				},
 				{ timeout: SCAN.TRANSACTION_TIMEOUT_MS },
@@ -810,7 +770,7 @@ class VideoCacheService {
 				scanId,
 				processedDbCount,
 				recordsToWrite.length,
-				chunk[chunk.length - 1]?.fileName,
+				chunk[chunk.length - 1]?.record.fileName,
 			);
 		}
 

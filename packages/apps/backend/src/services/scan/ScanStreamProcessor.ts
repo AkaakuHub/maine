@@ -119,21 +119,11 @@ export class ScanStreamProcessor {
 
 					// サムネイル生成（既に取得したメタデータを使用）
 					let thumbnailPath: string | null = null;
-					if (this.settings.scanMode !== "lightweight" && extractedMetadata) {
-						try {
-							const thumbnailResult =
-								await this.thumbnailGenerator.generateThumbnail(
-									videoFile.filePath,
-									recordId,
-									extractedMetadata, // 既に取得済みのメタデータを渡す
-									{}, // options
-								);
-							if (thumbnailResult.success) {
-								thumbnailPath = thumbnailResult.relativePath; // API配信用の相対パスをDB保存
-							}
-						} catch (error) {
-							logger.warn(`サムネイル生成失敗 ${videoFile.filePath}`, error);
-						}
+					if (extractedMetadata) {
+						thumbnailPath = await this.thumbnailGenerator.generateThumbnail(
+							extractedMetadata,
+							recordId,
+						);
 					}
 
 					// 既存のパーサーを使用してタイトル情報抽出
