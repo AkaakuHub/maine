@@ -39,7 +39,7 @@ export function HeaderSection({
 						<Settings />
 					</Button>
 					{user && (
-						<DropdownMenu.Root>
+						<DropdownMenu.Root modal={false}>
 							<DropdownMenu.Trigger>
 								<Button
 									type="button"
@@ -59,13 +59,11 @@ export function HeaderSection({
 								align="end"
 								sideOffset={8}
 								collisionPadding={12}
-								className="z-50 min-w-48"
+								className="z-50 w-56 max-w-(--radix-dropdown-menu-content-available-width)"
 							>
-								<DropdownMenu.Label>
-									<div className="break-all font-semibold">{user.username}</div>
-									<div className="break-all text-text-secondary">
-										{user.email}
-									</div>
+								<DropdownMenu.Label className="h-auto flex-col items-start gap-1 py-1 wrap-anywhere">
+									<span className="font-semibold">{user.username}</span>
+									<span className="text-text-secondary">{user.email}</span>
 								</DropdownMenu.Label>
 								<DropdownMenu.Separator />
 								<DropdownMenu.Item onSelect={() => onNavigate("/account")}>
