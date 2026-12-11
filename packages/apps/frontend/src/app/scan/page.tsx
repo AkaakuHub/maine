@@ -11,13 +11,14 @@ import {
 	createApiUrl,
 	formatCurrentTime,
 	useScanProgress,
+	Card,
+	Button,
 } from "@maine/libs";
 import {
 	Cpu,
 	Database,
 	FolderSearch,
 	HardDrive,
-	RefreshCw,
 	Settings,
 	Wifi,
 } from "lucide-react";
@@ -74,17 +75,17 @@ function ScanManagementContent() {
 		<AppPage
 			title="棚卸し"
 			actions={
-				<button type="button" onClick={onShowSettings} className="app-link">
+				<Button type="button" onClick={onShowSettings} variant="ghost">
 					<Settings className="size-4" aria-hidden="true" />
 					設定
-				</button>
+				</Button>
 			}
 		>
 			<div className="grid min-w-0 gap-4 lg:grid-cols-3 lg:gap-6">
 				{/* メインダッシュボード */}
 				<div className="min-w-0 space-y-4 lg:col-span-2 lg:space-y-6">
 					{/* スキャン状態カード */}
-					<div className="app-panel">
+					<Card size="3">
 						<div className="mb-4 flex flex-wrap items-center justify-between gap-2">
 							<h2 className="text-lg font-semibold text-text flex items-center gap-2">
 								<Database className="h-5 w-5" />
@@ -93,19 +94,14 @@ function ScanManagementContent() {
 
 							{/* スキャン開始ボタン */}
 							{!scanProgress.isScanning && !scanProgress.isPaused && (
-								<button
+								<Button
 									type="button"
 									onClick={handleStartScan}
-									disabled={isStartingScan}
-									className="text-text-inverse flex items-center gap-2 px-4 py-2 bg-primary text-text-inverse rounded-md hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
+									loading={isStartingScan}
 								>
-									{isStartingScan ? (
-										<RefreshCw className="h-4 w-4 animate-spin" />
-									) : (
-										<FolderSearch className="h-4 w-4" />
-									)}
+									<FolderSearch className="size-4" aria-hidden="true" />
 									スキャン開始
-								</button>
+								</Button>
 							)}
 						</div>
 
@@ -199,11 +195,11 @@ function ScanManagementContent() {
 								</div>
 							</div>
 						)}
-					</div>
+					</Card>
 
 					{/* フェーズ詳細 */}
 					{scanProgress.phase && (
-						<div className="app-panel">
+						<Card size="3">
 							<h3 className="text-lg font-semibold text-text mb-4">
 								現在のフェーズ
 							</h3>
@@ -285,7 +281,7 @@ function ScanManagementContent() {
 									</div>
 								</div>
 							</div>
-						</div>
+						</Card>
 					)}
 
 					{/* スキャン設定パネル */}
@@ -295,7 +291,7 @@ function ScanManagementContent() {
 					<ScanSchedulePanel />
 
 					{/* リアルタイムスキャンログ */}
-					<div className="app-panel">
+					<Card size="3">
 						<div className="mb-4 flex flex-wrap items-center justify-between gap-2">
 							<h3 className="text-lg font-semibold text-text flex items-center gap-2">
 								<FolderSearch className="h-5 w-5" />
@@ -391,13 +387,13 @@ function ScanManagementContent() {
 								</div>
 							)}
 						</div>
-					</div>
+					</Card>
 				</div>
 
 				{/* サイドバー */}
 				<div className="space-y-6">
 					{/* 接続状態 */}
-					<div className="app-panel">
+					<Card size="3">
 						<h3 className="text-lg font-semibold text-text mb-4 flex items-center gap-2">
 							<Wifi className="h-5 w-5" />
 							接続状態
@@ -440,10 +436,10 @@ function ScanManagementContent() {
 								再接続
 							</button>
 						)}
-					</div>
+					</Card>
 
 					{/* スキャン統計 */}
-					<div className="app-panel">
+					<Card size="3">
 						<h3 className="text-lg font-semibold text-text mb-4">統計情報</h3>
 
 						<div className="space-y-3 text-sm">
@@ -492,7 +488,7 @@ function ScanManagementContent() {
 								</div>
 							)}
 						</div>
-					</div>
+					</Card>
 				</div>
 			</div>
 

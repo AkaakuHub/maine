@@ -1,3 +1,4 @@
+import { PlayerButton } from "./PlayerButton";
 import { Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "../../libs/utils";
@@ -170,7 +171,7 @@ export default function VideoElement({
 
 			{/* 再生ボタンオーバーレイ */}
 			{isMobile ? (
-				<button
+				<PlayerButton
 					type="button"
 					onClick={(event) => {
 						event.stopPropagation();
@@ -195,9 +196,9 @@ export default function VideoElement({
 					) : (
 						<Play className="h-8 w-8" fill="white" stroke="none" />
 					)}
-				</button>
+				</PlayerButton>
 			) : (
-				<button
+				<PlayerButton
 					className={cn(
 						"absolute inset-0 flex items-center justify-center transition-opacity border-0 w-full h-full",
 						!isPlaying && !isBuffering

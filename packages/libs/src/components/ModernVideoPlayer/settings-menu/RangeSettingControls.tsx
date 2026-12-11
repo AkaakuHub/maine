@@ -1,3 +1,5 @@
+import { Slider } from "@radix-ui/themes";
+import { PlayerButton } from "../PlayerButton";
 import { cn } from "../../../libs/utils";
 
 interface RangeSettingControlsProps {
@@ -48,16 +50,13 @@ export function RangeSettingControls({
 			</div>
 
 			<div className="space-y-2">
-				<input
-					type="range"
+				<Slider
+					aria-label="値を調整"
 					min={min}
 					max={max}
 					step={step}
-					value={value}
-					onChange={(event) => {
-						handleChange(Number.parseFloat(event.target.value));
-					}}
-					className="h-2 w-full cursor-pointer appearance-none rounded-full bg-surface-elevated accent-primary"
+					value={[value]}
+					onValueChange={([next]) => handleChange(next)}
 				/>
 				<div className="relative h-3">
 					<div className="absolute inset-y-0 left-2 right-2">
@@ -88,7 +87,7 @@ export function RangeSettingControls({
 				{presets.map((preset) => {
 					const isSelected = isPresetSelected(preset, value);
 					return (
-						<button
+						<PlayerButton
 							key={preset}
 							type="button"
 							onClick={() => handleChange(preset)}
@@ -100,7 +99,7 @@ export function RangeSettingControls({
 							)}
 						>
 							{formatPresetLabel(preset)}
-						</button>
+						</PlayerButton>
 					);
 				})}
 			</div>

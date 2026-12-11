@@ -1,3 +1,4 @@
+import { Slider } from "@radix-ui/themes";
 import {
 	ArrowLeft,
 	Camera,
@@ -22,6 +23,7 @@ import {
 import { useState } from "react";
 import { cn, formatDuration } from "../../libs/utils";
 import type { VideoChapter } from "../../services/chapterService";
+import { PlayerButton } from "./PlayerButton";
 import ChapterProgressBar from "./ChapterProgressBar";
 import type { SettingsView } from "./types";
 
@@ -41,7 +43,7 @@ interface ControlsOverlayProps {
 	settingsButtonRef: React.RefObject<HTMLButtonElement | null>;
 	chapters: VideoChapter[];
 	getSeekStep: () => number;
-	onSeek: (e: React.ChangeEvent<HTMLInputElement>) => void;
+	onSeek: (time: number) => void;
 	onSeekStart: () => void;
 	onSeekEnd: (time: number) => void;
 	isSeeking?: boolean;
@@ -50,7 +52,7 @@ interface ControlsOverlayProps {
 	onSkipBackward: () => void;
 	onSkipForward: () => void;
 	onToggleMute: () => void;
-	onVolumeChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+	onVolumeChange: (volume: number) => void;
 	onSetIsShowRestTime: (fn: (c: boolean) => boolean) => void;
 	onSetShowSettings: (show: boolean) => void;
 	onSetSettingsView: (view: SettingsView) => void;
@@ -115,7 +117,7 @@ export default function ControlsOverlay({
 		shouldShowSidebarControl;
 
 	const timeDisplayButton = (
-		<button
+		<PlayerButton
 			type="button"
 			onClick={() => {
 				onSetIsShowRestTime((current) => !current);
@@ -138,7 +140,7 @@ export default function ControlsOverlay({
 					<span>{formatDuration(duration)}</span>
 				</>
 			)}
-		</button>
+		</PlayerButton>
 	);
 
 	return (
@@ -155,7 +157,7 @@ export default function ControlsOverlay({
 					<div className="flex items-center justify-between gap-3">
 						<div className="flex items-center gap-2">
 							{onBack ? (
-								<button
+								<PlayerButton
 									type="button"
 									onClick={onBack}
 									className="inline-flex h-10 w-10 items-center justify-center text-white hover:text-primary transition-colors" // tailwind-ignore
@@ -163,10 +165,10 @@ export default function ControlsOverlay({
 									title="戻る"
 								>
 									<ArrowLeft className="h-5 w-5" />
-								</button>
+								</PlayerButton>
 							) : null}
 							{onHome ? (
-								<button
+								<PlayerButton
 									type="button"
 									onClick={onHome}
 									className="inline-flex h-10 w-10 items-center justify-center text-white hover:text-primary transition-colors" // tailwind-ignore
@@ -174,12 +176,12 @@ export default function ControlsOverlay({
 									title="ホーム"
 								>
 									<Home className="h-5 w-5" />
-								</button>
+								</PlayerButton>
 							) : null}
 						</div>
 						<div className="flex items-center gap-2">
 							{onShare ? (
-								<button
+								<PlayerButton
 									type="button"
 									onClick={onShare}
 									className="inline-flex h-10 w-10 items-center justify-center text-white hover:text-primary transition-colors" // tailwind-ignore
@@ -187,10 +189,10 @@ export default function ControlsOverlay({
 									title="共有"
 								>
 									<Share2 className="h-5 w-5" />
-								</button>
+								</PlayerButton>
 							) : null}
 							{onOpenAppSettings ? (
-								<button
+								<PlayerButton
 									type="button"
 									onClick={onOpenAppSettings}
 									className="inline-flex h-10 w-10 items-center justify-center text-white hover:text-primary transition-colors" // tailwind-ignore
@@ -198,10 +200,10 @@ export default function ControlsOverlay({
 									title="アプリ設定"
 								>
 									<Settings className="h-5 w-5" />
-								</button>
+								</PlayerButton>
 							) : null}
 							{shouldShowSidebarControl ? (
-								<button
+								<PlayerButton
 									type="button"
 									onClick={onToggleSidebar}
 									className="inline-flex h-10 w-10 items-center justify-center text-white hover:text-primary transition-colors" // tailwind-ignore
@@ -217,7 +219,7 @@ export default function ControlsOverlay({
 									) : (
 										<PanelRightOpen className="h-5 w-5" />
 									)}
-								</button>
+								</PlayerButton>
 							) : null}
 						</div>
 					</div>
@@ -248,9 +250,10 @@ export default function ControlsOverlay({
 				<div className="flex items-center justify-between gap-6">
 					<div className="flex items-center gap-3 flex-1">
 						{isMobileLayout ? null : (
-							<button
+							<PlayerButton
 								type="button"
 								onClick={onTogglePlay}
+								aria-label={isPlaying ? "一時停止" : "再生"}
 								className="text-white hover:text-primary transition-colors" // tailwind-ignore
 							>
 								{isPlaying ? (
@@ -258,12 +261,12 @@ export default function ControlsOverlay({
 								) : (
 									<Play className="h-6 w-6" />
 								)}
-							</button>
+							</PlayerButton>
 						)}
 
 						{!isMobileLayout && (
 							<div className="flex items-center gap-2">
-								<button
+								<PlayerButton
 									type="button"
 									onClick={onSkipBackward}
 									className="text-white hover:text-primary transition-colors flex items-center gap-1" // tailwind-ignore
@@ -271,9 +274,9 @@ export default function ControlsOverlay({
 								>
 									<RotateCcw className="h-5 w-5" />
 									<span className="text-xs w-6">{skipSeconds}s</span>
-								</button>
+								</PlayerButton>
 
-								<button
+								<PlayerButton
 									type="button"
 									onClick={onSkipForward}
 									className="text-white hover:text-primary transition-colors flex items-center gap-1" // tailwind-ignore
@@ -281,13 +284,13 @@ export default function ControlsOverlay({
 								>
 									<RotateCw className="h-5 w-5" />
 									<span className="text-xs w-6">{skipSeconds}s</span>
-								</button>
+								</PlayerButton>
 							</div>
 						)}
 
 						{!isMobileLayout && chapters.length > 0 && (
 							<div className="flex items-center gap-2">
-								<button
+								<PlayerButton
 									type="button"
 									onClick={() => {
 										const currentChapter = chapters.find(
@@ -312,9 +315,9 @@ export default function ControlsOverlay({
 									title="前のチャプター"
 								>
 									<SkipBack className="h-5 w-5" />
-								</button>
+								</PlayerButton>
 
-								<button
+								<PlayerButton
 									type="button"
 									onClick={() => {
 										const currentChapter = chapters.find(
@@ -334,24 +337,25 @@ export default function ControlsOverlay({
 									title="次のチャプター"
 								>
 									<SkipForward className="h-5 w-5" />
-								</button>
+								</PlayerButton>
 
-								<button
+								<PlayerButton
 									type="button"
 									onClick={() => setShowChapterList(!showChapterList)}
 									className="text-white hover:text-primary transition-colors" // tailwind-ignore
 									title="チャプター一覧"
 								>
 									<List className="h-5 w-5" />
-								</button>
+								</PlayerButton>
 							</div>
 						)}
 
 						{!isMobileLayout && (
 							<div className="flex items-center gap-2">
-								<button
+								<PlayerButton
 									type="button"
 									onClick={onToggleMute}
+									aria-label={isMuted ? "ミュートを解除" : "ミュート"}
 									className="text-white hover:text-primary transition-colors" // tailwind-ignore
 								>
 									{isMuted ? (
@@ -359,15 +363,15 @@ export default function ControlsOverlay({
 									) : (
 										<Volume2 className="h-5 w-5" />
 									)}
-								</button>
-								<input
-									type="range"
-									min="0"
-									max="1"
-									step="0.1"
-									value={isMuted ? 0 : volume}
-									onChange={onVolumeChange}
-									className="w-16 h-1 bg-surface-hover rounded-lg appearance-none cursor-pointer slider volume-slider"
+								</PlayerButton>
+								<Slider
+									aria-label="音量"
+									min={0}
+									max={1}
+									step={0.1}
+									value={[isMuted ? 0 : volume]}
+									onValueChange={([value]) => onVolumeChange(value)}
+									className="w-16"
 								/>
 							</div>
 						)}
@@ -382,8 +386,10 @@ export default function ControlsOverlay({
 					<div className="flex items-center gap-3">
 						{/* 設定メニュー */}
 						<div className="relative">
-							<button
+							<PlayerButton
 								ref={settingsButtonRef}
+								aria-label="プレイヤー設定"
+								aria-expanded={showSettings}
 								type="button"
 								onClick={() => {
 									if (showSettings) {
@@ -397,25 +403,27 @@ export default function ControlsOverlay({
 								className="text-white hover:text-primary transition-colors relative top-[2.5px]" // tailwind-ignore
 							>
 								<Settings className="h-5 w-5" />
-							</button>
+							</PlayerButton>
 						</div>
-						<button
+						<PlayerButton
 							type="button"
 							onClick={onTakeScreenshot}
 							className="text-white hover:text-primary transition-colors" // tailwind-ignore
 							title="スクリーンショットを撮る"
 						>
 							<Camera className="h-5 w-5" />
-						</button>
-						<button
+						</PlayerButton>
+						<PlayerButton
 							type="button"
 							onClick={onTogglePictureInPicture}
+							aria-label="ピクチャーインピクチャー"
 							className="text-white hover:text-primary transition-colors" // tailwind-ignore
 						>
 							<PictureInPicture2 className="h-5 w-5" />
-						</button>
-						<button
+						</PlayerButton>
+						<PlayerButton
 							type="button"
+							aria-label={isFullscreen ? "全画面表示を終了" : "全画面表示"}
 							onClick={(e) => {
 								e.preventDefault();
 								e.stopPropagation();
@@ -428,7 +436,7 @@ export default function ControlsOverlay({
 							) : (
 								<Maximize className="h-5 w-5" />
 							)}
-						</button>
+						</PlayerButton>
 					</div>
 				</div>
 
@@ -449,7 +457,7 @@ export default function ControlsOverlay({
 								const seconds = Math.floor(chapter.startTime % 60);
 
 								return (
-									<button
+									<PlayerButton
 										key={chapter.id}
 										type="button"
 										onClick={() => {
@@ -467,7 +475,7 @@ export default function ControlsOverlay({
 										<span className="text-xs opacity-75">
 											{minutes}:{seconds.toString().padStart(2, "0")}
 										</span>
-									</button>
+									</PlayerButton>
 								);
 							})}
 						</div>

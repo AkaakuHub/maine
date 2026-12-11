@@ -188,8 +188,7 @@ const ModernVideoPlayer = ({
 	});
 
 	// 音量変更ハンドラー（元のコードと同じ動作に復元）
-	const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-		const newVolume = Number.parseFloat(e.target.value);
+	const handleVolumeChange = (newVolume: number) => {
 		setVolume(newVolume);
 		if (videoRef.current) {
 			videoRef.current.volume = newVolume;

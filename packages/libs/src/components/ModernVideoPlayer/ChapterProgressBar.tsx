@@ -1,3 +1,4 @@
+import { Slider } from "radix-ui";
 import { useRef, useState, type PointerEvent } from "react";
 import { cn, formatDuration } from "../../libs/utils";
 import type { VideoChapter } from "../../services/chapterService";
@@ -7,7 +8,7 @@ interface ChapterProgressBarProps {
 	duration: number;
 	currentTime: number;
 	chapters: VideoChapter[];
-	onSeek: (e: React.ChangeEvent<HTMLInputElement>) => void;
+	onSeek: (time: number) => void;
 	onSeekStart: () => void;
 	onSeekEnd: (time: number) => void;
 	getSeekStep: () => number;
@@ -28,7 +29,7 @@ export default function ChapterProgressBar({
 }: ChapterProgressBarProps) {
 	const [preview, setPreview] =
 		useState<ReturnType<typeof getSeekPreview>>(null);
-	const pointerStartTime = useRef<number | null>(null);
+	const pointerSeek = useRef<{ start: number; time: number } | null>(null);
 	const length = Number.isFinite(duration) ? Math.max(0, duration) : 0;
 	const position = Math.min(length, Math.max(0, currentTime));
 	const percent = (time: number) => (length > 0 ? (time / length) * 100 : 0);
@@ -39,7 +40,7 @@ export default function ChapterProgressBar({
 		);
 	const currentChapter = chapterAt(position);
 	const hoveredChapter = preview ? chapterAt(preview.time) : undefined;
-	const updatePreview = (event: PointerEvent<HTMLInputElement>) => {
+	const updatePreview = (event: PointerEvent<HTMLSpanElement>) => {
 		if (event.pointerType === "touch") return;
 		const rect = event.currentTarget.getBoundingClientRect();
 		setPreview(
@@ -115,41 +116,50 @@ export default function ChapterProgressBar({
 					</span>
 				)}
 
-				<input
-					aria-label="再生位置"
-					aria-valuetext={formatDuration(position)}
-					type="range"
+				<Slider.Root
 					min={0}
 					max={length}
 					step={step}
-					value={position}
+					value={[position]}
 					disabled={length === 0}
-					onChange={(event) => {
-						if (pointerStartTime.current !== null) onSeek(event);
-						else onSeekEnd(event.currentTarget.valueAsNumber);
+					onValueChange={([time]) => {
+						if (pointerSeek.current) {
+							pointerSeek.current.time = time;
+							onSeek(time);
+						} else {
+							onSeekEnd(time);
+						}
 					}}
 					onPointerDown={(event) => {
-						if (!event.isPrimary || event.button !== 0) return;
-						pointerStartTime.current = position;
-						event.currentTarget.setPointerCapture(event.pointerId);
+						if (!event.isPrimary || event.button !== 0) {
+							event.preventDefault();
+							return;
+						}
+						pointerSeek.current = { start: position, time: position };
 						onSeekStart();
 					}}
-					onPointerUp={(event) => {
-						if (pointerStartTime.current === null) return;
-						pointerStartTime.current = null;
-						onSeekEnd(event.currentTarget.valueAsNumber);
+					onPointerUp={() => {
+						const seek = pointerSeek.current;
+						pointerSeek.current = null;
+						if (seek) onSeekEnd(seek.time);
 					}}
 					onPointerCancel={() => {
-						const start = pointerStartTime.current;
-						pointerStartTime.current = null;
+						const seek = pointerSeek.current;
+						pointerSeek.current = null;
 						setPreview(null);
-						if (start !== null) onSeekEnd(start);
+						if (seek) onSeekEnd(seek.start);
 					}}
 					onPointerEnter={updatePreview}
 					onPointerMove={updatePreview}
 					onPointerLeave={() => setPreview(null)}
-					className="absolute inset-0 z-30 m-0 h-3 w-full cursor-pointer appearance-none bg-transparent opacity-0"
-				/>
+					className="absolute inset-0 z-30 flex h-3 w-full touch-none cursor-pointer select-none opacity-0"
+				>
+					<Slider.Track className="w-full" />
+					<Slider.Thumb
+						aria-label="再生位置"
+						aria-valuetext={formatDuration(position)}
+					/>
+				</Slider.Root>
 			</div>
 		</div>
 	);

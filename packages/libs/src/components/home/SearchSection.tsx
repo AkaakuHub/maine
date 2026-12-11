@@ -12,7 +12,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Button from "../../components/ui/Button";
 import { Input } from "../../components/ui/Input";
 import type { SortBy, SortOrder } from "../../stores/appStateStore";
+import { SelectField } from "../ui/SelectField";
 import { useRecentSearches } from "./useRecentSearches";
+
+const sortOptions = [
+	{ value: "title", label: "タイトル順" },
+	{ value: "year", label: "年度順" },
+	{ value: "episode", label: "エピソード順" },
+	{ value: "createdAt", label: "作成日順" },
+] as const;
 
 interface SearchSectionProps {
 	searchTerm: string;
@@ -129,9 +137,8 @@ export function SearchSection({
 									handleSearchSubmit();
 								}
 							}}
-							variant="search"
 							leftIcon={<Search className="h-5 w-5" />}
-							className="h-12 pr-28 focus-visible:border-border-focus focus-visible:ring-1 focus-visible:ring-border-focus"
+							size="3"
 							rightContent={
 								<>
 									{searchTerm && (
@@ -206,23 +213,20 @@ export function SearchSection({
 					</div>
 
 					<div className="flex gap-3">
-						<select
-							aria-label="並べ替え"
+						<SelectField
+							label="並べ替え"
 							value={sortBy}
-							onChange={(e) => onSortByChange(e.target.value as SortBy)}
-							className="h-12 min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 text-sm text-text focus-visible:outline-2 focus-visible:outline-border-focus md:flex-none"
-						>
-							<option value="title">タイトル順</option>
-							<option value="year">年度順</option>
-							<option value="episode">エピソード順</option>
-							<option value="createdAt">作成日順</option>
-						</select>
+							options={sortOptions}
+							onChange={onSortByChange}
+							className="flex-1 md:flex-none"
+						/>
 
 						<Button
 							type="button"
 							variant="secondary"
 							onClick={onSortOrderToggle}
-							className="size-12 p-0"
+							size="icon"
+
 							aria-label={
 								sortOrder === "asc"
 									? "昇順。降順に切り替える"
@@ -230,11 +234,7 @@ export function SearchSection({
 							}
 							title={sortOrder === "asc" ? "昇順" : "降順"}
 						>
-							{sortOrder === "asc" ? (
-								<SortAsc className="h-4 w-4" />
-							) : (
-								<SortDesc className="h-4 w-4" />
-							)}
+							{sortOrder === "asc" ? <SortAsc /> : <SortDesc />}
 						</Button>
 					</div>
 				</div>

@@ -1,11 +1,12 @@
+import { SegmentedControl } from "@radix-ui/themes";
 import { Palette, Settings, SkipForward } from "lucide-react";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { SettingsSection } from "../../components/settings/SettingsSection";
 import { SkipRuleForm } from "../../components/settings/SkipRuleForm";
 import { SkipRuleItem } from "../../components/settings/SkipRuleItem";
 import { Modal } from "../ui/Modal";
 import { useChapterSkipRules } from "../../hooks/useChapterSkipRules";
-import { useTheme } from "../../hooks/useTheme";
+import { useAppTheme } from "../ThemeProvider";
 import { useChapterSkipStore } from "../../stores/chapterSkipStore";
 import { THEME } from "../../utils/constants";
 
@@ -16,11 +17,10 @@ interface SettingsModalProps {
 
 export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
 	const chapterSkipStore = useChapterSkipStore();
-	const { theme, setTheme } = useTheme();
+	const { theme, setTheme } = useAppTheme();
 	const [expandedSection, setExpandedSection] = useState<string | null>(
 		"appearance",
 	);
-	const themeGroupName = useId();
 
 	useChapterSkipRules({ enabled: isOpen });
 
@@ -45,28 +45,28 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
 				isExpanded={expandedSection === "appearance"}
 				onToggle={() => toggleSection("appearance")}
 			>
-				<fieldset className="grid gap-2 sm:grid-cols-3">
-					<legend className="sr-only">表示テーマ</legend>
-					{[
-						{ value: THEME.MODES.SYSTEM, label: "システム" },
-						{ value: THEME.MODES.LIGHT, label: "ライト" },
-						{ value: THEME.MODES.DARK, label: "ダーク" },
-					].map(({ value, label }) => (
-						<label
-							key={value}
-							className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border px-3 text-sm has-checked:border-primary has-checked:bg-primary/10"
-						>
-							<input
-								type="radio"
-								name={themeGroupName}
-								checked={theme === value}
-								onChange={() => setTheme(value)}
-								className="accent-primary"
-							/>
-							{label}
-						</label>
-					))}
-				</fieldset>
+				<SegmentedControl.Root
+					value={theme}
+					onValueChange={(value) => {
+						if (
+							value === THEME.MODES.SYSTEM ||
+							value === THEME.MODES.LIGHT ||
+							value === THEME.MODES.DARK
+						)
+							setTheme(value);
+					}}
+					aria-label="表示テーマ"
+				>
+					<SegmentedControl.Item value={THEME.MODES.SYSTEM}>
+						システム
+					</SegmentedControl.Item>
+					<SegmentedControl.Item value={THEME.MODES.LIGHT}>
+						ライト
+					</SegmentedControl.Item>
+					<SegmentedControl.Item value={THEME.MODES.DARK}>
+						ダーク
+					</SegmentedControl.Item>
+				</SegmentedControl.Root>
 			</SettingsSection>
 
 			<SettingsSection

@@ -36,11 +36,11 @@ export default function PWAInstallPrompt() {
 				setPrompt(null);
 				void prompt.prompt().catch(() => setPrompt(prompt));
 			}}
-			className="size-10 p-0"
+			size="icon"
 			title="アプリをインストール"
 			aria-label="アプリをインストール"
 		>
-			<Download className="size-5" />
+			<Download />
 		</Button>
 	);
 }

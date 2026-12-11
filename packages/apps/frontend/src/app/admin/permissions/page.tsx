@@ -1,4 +1,12 @@
-import { AuthAPI, AuthGuard, cn, createApiUrl } from "@maine/libs";
+import {
+	AuthAPI,
+	AuthGuard,
+	cn,
+	createApiUrl,
+	Card,
+	Checkbox,
+	Button,
+} from "@maine/libs";
 import {
 	ChevronDown,
 	ChevronRight,
@@ -391,35 +399,30 @@ function PermissionsManagementContent() {
 								<Shield className="w-4 h-4 text-primary" />
 								<div className="flex items-center gap-2">
 									<label className="flex items-center gap-1 text-xs">
-										<input
-											type="checkbox"
-											checked={permission?.canRead || false}
-											onChange={() =>
+										<Checkbox
+											checked={permission?.canRead ?? false}
+											onCheckedChange={() =>
 												togglePermission(selectedUser.id, node.path)
 											}
 											disabled={loadingPermissions.has(
 												`${selectedUser.id}-${node.path}`,
 											)}
-											className={cn(
-												"rounded",
-												loadingPermissions.has(
-													`${selectedUser.id}-${node.path}`,
-												) && "opacity-50",
-											)}
 										/>
 										読取
 									</label>
 									{hasPermission && (
-										<button
+										<Button
 											type="button"
 											onClick={(e) => {
 												e.stopPropagation();
 												removePermission(selectedUser.id, node.path);
 											}}
-											className="ml-2 text-error hover:text-error/80"
+											variant="danger"
+											size="icon"
+											aria-label="読み取り権限を削除"
 										>
 											<X className="w-3 h-3" />
-										</button>
+										</Button>
 									)}
 									{!hasPermission && (
 										<button
@@ -462,10 +465,12 @@ function PermissionsManagementContent() {
 		<AppPage
 			title="権限管理"
 			actions={
-				<Link to="/scan" className="app-link">
-					<Folder className="size-4" aria-hidden="true" />
-					棚卸し
-				</Link>
+				<Button asChild variant="ghost">
+					<Link to="/scan">
+						<Folder className="size-4" aria-hidden="true" />
+						棚卸し
+					</Link>
+				</Button>
 			}
 		>
 			{error && (
@@ -487,7 +492,7 @@ function PermissionsManagementContent() {
 			<div className="grid gap-4 lg:grid-cols-3 lg:gap-6">
 				{/* ユーザーリスト */}
 				<div className="min-w-0">
-					<div className="app-panel">
+					<Card size="3">
 						<h2 className="text-lg font-semibold text-text mb-4 flex items-center gap-2">
 							<Users className="h-5 w-5" />
 							ユーザー一覧
@@ -540,13 +545,13 @@ function PermissionsManagementContent() {
 								</button>
 							))}
 						</div>
-					</div>
+					</Card>
 				</div>
 
 				{/* 権限設定 */}
 				<div className="min-w-0 lg:col-span-2">
 					{selectedUser ? (
-						<div className="app-panel">
+						<Card size="3">
 							<h2 className="text-lg font-semibold text-text mb-4">
 								{selectedUser.username} の読み取り権限
 							</h2>
@@ -580,7 +585,7 @@ function PermissionsManagementContent() {
 														{permission.canRead ? "読取可能" : "権限なし"}
 													</div>
 												</div>
-												<button
+												<Button
 													type="button"
 													onClick={() =>
 														removePermission(
@@ -589,23 +594,24 @@ function PermissionsManagementContent() {
 														)
 													}
 													aria-label={`${permission.directoryPath}の権限を削除`}
-													className="shrink-0 rounded-lg p-2 text-error hover:bg-error/10"
+													variant="danger"
+													size="icon"
 												>
 													<X className="w-4 h-4" />
-												</button>
+												</Button>
 											</div>
 										))}
 									</div>
 								</div>
 							)}
-						</div>
+						</Card>
 					) : (
-						<div className="app-panel">
+						<Card size="3">
 							<div className="text-center text-text-muted py-12">
 								<Users className="w-12 h-12 mx-auto mb-4 opacity-50" />
 								<p className="text-lg">ユーザーを選択してください</p>
 							</div>
-						</div>
+						</Card>
 					)}
 				</div>
 			</div>

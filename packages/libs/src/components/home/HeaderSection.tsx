@@ -1,4 +1,4 @@
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { DropdownMenu } from "@radix-ui/themes";
 import {
 	ChevronDown,
 	FolderSearch,
@@ -17,9 +17,6 @@ interface HeaderSectionProps {
 	onNavigate: (path: string) => void;
 }
 
-const itemClass =
-	"flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm outline-none data-highlighted:bg-surface-hover";
-
 export function HeaderSection({
 	onShowSettings,
 	onNavigate,
@@ -35,79 +32,66 @@ export function HeaderSection({
 					<Button
 						type="button"
 						variant="ghost"
-						className="size-10 p-0"
+						size="icon"
 						onClick={onShowSettings}
 						aria-label="設定"
 					>
-						<Settings className="size-5" />
+						<Settings />
 					</Button>
 					{user && (
 						<DropdownMenu.Root>
-							<DropdownMenu.Trigger asChild>
+							<DropdownMenu.Trigger>
 								<Button
 									type="button"
 									variant="secondary"
-									className="min-h-10 gap-2"
+
 									aria-label="アカウントメニュー"
 								>
-									<UserRound className="size-4 shrink-0" />
+									<UserRound className="size-5 shrink-0" />
 									<span className="hidden max-w-32 truncate sm:block">
 										{user.username}
 									</span>
 									<ChevronDown className="size-4 shrink-0" />
 								</Button>
 							</DropdownMenu.Trigger>
-							<DropdownMenu.Portal>
-								<DropdownMenu.Content
-									align="end"
-									sideOffset={8}
-									collisionPadding={12}
-									className="z-50 w-64 max-w-[var(--radix-dropdown-menu-content-available-width)] rounded-xl border border-border bg-surface p-1.5 text-text shadow-lg"
-								>
-									<DropdownMenu.Label className="px-3 py-2 text-sm">
-										<div className="break-all font-semibold">
-											{user.username}
-										</div>
-										<div className="break-all text-text-secondary">
-											{user.email}
-										</div>
-									</DropdownMenu.Label>
-									<DropdownMenu.Separator className="my-1 border-t border-border" />
-									<DropdownMenu.Item
-										className={itemClass}
-										onSelect={() => onNavigate("/account")}
-									>
-										<UserRound className="size-4" />
-										マイページ
-									</DropdownMenu.Item>
-									{user.role === "ADMIN" && (
-										<>
-											<DropdownMenu.Item
-												className={itemClass}
-												onSelect={() => onNavigate("/scan")}
-											>
-												<FolderSearch className="size-4" />
-												棚卸し
-											</DropdownMenu.Item>
-											<DropdownMenu.Item
-												className={itemClass}
-												onSelect={() => onNavigate("/admin/permissions")}
-											>
-												<Shield className="size-4" />
-												権限管理
-											</DropdownMenu.Item>
-										</>
-									)}
-									<DropdownMenu.Separator className="my-1 border-t border-border" />
-									<DropdownMenu.Item
-										className={itemClass}
-										onSelect={() => void logout()}
-									>
-										<LogOut className="size-4" />
-										ログアウト
-									</DropdownMenu.Item>
-								</DropdownMenu.Content>
-							</DropdownMenu.Portal>
+
+							<DropdownMenu.Content
+								align="end"
+								sideOffset={8}
+								collisionPadding={12}
+								className="z-50 min-w-48"
+							>
+								<DropdownMenu.Label>
+									<div className="break-all font-semibold">{user.username}</div>
+									<div className="break-all text-text-secondary">
+										{user.email}
+									</div>
+								</DropdownMenu.Label>
+								<DropdownMenu.Separator />
+								<DropdownMenu.Item onSelect={() => onNavigate("/account")}>
+									<UserRound className="size-4" />
+									マイページ
+								</DropdownMenu.Item>
+								{user.role === "ADMIN" && (
+									<>
+										<DropdownMenu.Item onSelect={() => onNavigate("/scan")}>
+											<FolderSearch className="size-4" />
+											棚卸し
+										</DropdownMenu.Item>
+										<DropdownMenu.Item
+											onSelect={() => onNavigate("/admin/permissions")}
+										>
+											<Shield className="size-4" />
+											権限管理
+										</DropdownMenu.Item>
+									</>
+								)}
+								<DropdownMenu.Separator />
+								<DropdownMenu.Item onSelect={() => void logout()}>
+									<LogOut className="size-4" />
+									ログアウト
+								</DropdownMenu.Item>
+							</DropdownMenu.Content>
 						</DropdownMenu.Root>
 					)}
 				</div>

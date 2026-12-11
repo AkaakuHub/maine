@@ -1,7 +1,8 @@
 import { Download, Heart, Share2 } from "lucide-react";
 import { useState } from "react";
 import type { VideoInfoType } from "../../types/VideoInfo";
-import ConfirmDialog from "../ui/ConfirmDialog";
+import Button from "../ui/Button";
+import { Modal } from "../ui/Modal";
 
 interface ActionButtonsProps {
 	isLiked: boolean;
@@ -21,72 +22,64 @@ export default function ActionButtons({
 	const [showDownloadConfirm, setShowDownloadConfirm] = useState(false);
 	return (
 		<div className="flex items-center gap-3 mb-4 flex-wrap">
-			<button
+			<Button
 				type="button"
 				onClick={onToggleLike}
-				className={`flex items-center gap-2 px-4 py-2 rounded-xl font-medium transition-all duration-300 ${
-					isLiked
-						? "bg-error text-text-inverse shadow-lg"
-						: "bg-surface-elevated/50 text-text-secondary hover:bg-error/20 hover:text-primary border border-border"
-				}`}
+				variant={isLiked ? "primary" : "secondary"}
+				aria-pressed={isLiked}
 			>
 				<Heart size={16} className={isLiked ? "fill-current" : ""} />
 				<span className="text-sm">いいね</span>
-			</button>
+			</Button>
 
-			<button
-				type="button"
-				onClick={onShare}
-				className="flex items-center gap-2 px-4 py-2 rounded-xl font-medium transition-all duration-300 bg-surface-elevated/50 text-text-secondary hover:bg-success/20 hover:text-success border border-border"
-			>
+			<Button type="button" onClick={onShare} variant="secondary">
 				<Share2 size={16} />
 				<span className="text-sm">共有</span>
-			</button>
+			</Button>
 
 			{video && (
-				<button
+				<Button
 					type="button"
 					onClick={() => {
 						setShowDownloadConfirm(true);
 					}}
-					className="flex items-center gap-2 px-4 py-2 rounded-xl font-medium transition-all duration-300 bg-surface-elevated/50 text-text-secondary hover:bg-primary/20 hover:text-primary border border-border"
+					variant="secondary"
 				>
 					<Download size={16} />
 					<span className="text-sm">ダウンロード</span>
-				</button>
+				</Button>
 			)}
 
-			{/* ダウンロード確認ダイアログ */}
-			<ConfirmDialog
+			<Modal
 				isOpen={showDownloadConfirm}
 				onClose={() => setShowDownloadConfirm(false)}
-				title="動画をダウンロード"
-				message={
-					<div>
-						<p className="text-text-secondary mb-2">
-							この動画をダウンロードしますか？
-						</p>
-						<div className="bg-surface-elevated/50 rounded-lg p-3 mb-2">
-							<div className="text-sm text-text mb-1">
-								<strong>ファイル名:</strong> {video.fullTitle}
-							</div>
-						</div>
-					</div>
+				title={
+					<>
+						<Download className="size-5 text-primary" aria-hidden="true" />
+						動画をダウンロード
+					</>
 				}
-				actions={[
-					{
-						label: "ダウンロード",
-						onClick: () => {
+			>
+				<p className="break-all text-sm text-text-secondary">
+					{video.fullTitle}
+				</p>
+				<div className="flex flex-wrap justify-end gap-2">
+					<Button
+						variant="secondary"
+						onClick={() => setShowDownloadConfirm(false)}
+					>
+						キャンセル
+					</Button>
+					<Button
+						onClick={() => {
 							setShowDownloadConfirm(false);
 							onDownload();
-						},
-						variant: "primary",
-						icon: Download,
-					},
-				]}
-				icon={Download}
-				iconColor="text-primary"
-			/>
+						}}
+					>
+						ダウンロード
+					</Button>
+				</div>
+			</Modal>
 		</div>
 	);
 }

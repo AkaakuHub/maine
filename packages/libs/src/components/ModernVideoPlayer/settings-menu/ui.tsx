@@ -1,3 +1,4 @@
+import { PlayerButton } from "../PlayerButton";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import type {
 	ComponentType,
@@ -22,14 +23,14 @@ export function SheetHeader({
 	return (
 		<div className="px-4 pb-2 pt-3">
 			<div className="mb-3 flex justify-center">
-				<button
+				<PlayerButton
 					type="button"
 					aria-label="シートをドラッグ"
 					className="flex w-full cursor-grab touch-none justify-center py-1 active:cursor-grabbing"
 					onPointerDown={onDragStart}
 				>
 					<div className="h-1.5 w-12 rounded-full bg-text-muted" />
-				</button>
+				</PlayerButton>
 			</div>
 			<div className="flex items-center gap-3">
 				<div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-surface text-text ring-1 ring-border/60">
@@ -58,13 +59,13 @@ export function SectionHeader({
 }: SectionHeaderProps) {
 	return (
 		<div className="flex items-center gap-3 px-4 pb-2 pt-3">
-			<button
+			<PlayerButton
 				type="button"
 				onClick={onBack}
 				className="flex h-10 w-10 items-center justify-center rounded-2xl bg-surface text-text-secondary transition-colors hover:bg-surface-elevated hover:text-text"
 			>
 				<ChevronLeft className="h-5 w-5" />
-			</button>
+			</PlayerButton>
 			<div className="flex items-center gap-2 text-base font-semibold text-text">
 				<Icon className={cn("h-5 w-5", iconClassName)} />
 				{title}
@@ -99,7 +100,7 @@ export function MenuRow({
 	trailing,
 }: MenuRowProps) {
 	return (
-		<button
+		<PlayerButton
 			type="button"
 			onClick={onClick}
 			className="group flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left transition-colors hover:bg-surface-elevated"
@@ -127,7 +128,7 @@ export function MenuRow({
 					<ChevronRight className="h-5 w-5 text-text-secondary" />
 				</div>
 			)}
-		</button>
+		</PlayerButton>
 	);
 }
 
@@ -145,7 +146,7 @@ export function OptionButton({
 	icon: Icon,
 }: OptionButtonProps) {
 	return (
-		<button
+		<PlayerButton
 			type="button"
 			onClick={onClick}
 			className={cn(
@@ -181,6 +182,6 @@ export function OptionButton({
 			>
 				{selected ? <Check className="h-3 w-3" /> : null}
 			</div>
-		</button>
+		</PlayerButton>
 	);
 }

@@ -1,5 +1,6 @@
 import { Plus } from "lucide-react";
 import { useState } from "react";
+import Button from "../ui/Button";
 import { Input } from "../../components/ui/Input";
 
 interface SkipRuleFormProps {
@@ -29,7 +30,7 @@ export function SkipRuleForm({ onAdd, isLoading }: SkipRuleFormProps) {
 	};
 
 	return (
-		<div className="mb-6 p-4 bg-surface-elevated rounded-lg border border-primary/20">
+		<div className="mb-4">
 			<label
 				htmlFor="new-pattern-input"
 				className="block text-sm font-medium text-text mb-2"
@@ -46,15 +47,14 @@ export function SkipRuleForm({ onAdd, isLoading }: SkipRuleFormProps) {
 						onKeyDown={handleKeyDown}
 					/>
 				</div>
-				<button
+				<Button
 					type="button"
 					onClick={handleSubmit}
 					disabled={!pattern.trim() || isLoading}
-					className="px-4 py-2 bg-primary text-text-inverse text-sm rounded-lg hover:bg-primary/80 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 transition-colors"
 				>
 					<Plus className="h-4 w-4" />
 					追加
-				</button>
+				</Button>
 			</div>
 		</div>
 	);

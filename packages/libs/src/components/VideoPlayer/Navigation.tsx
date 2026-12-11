@@ -1,4 +1,5 @@
 import { ArrowLeft, Home } from "lucide-react";
+import Button from "../ui/Button";
 
 interface NavigationProps {
 	onGoBack: () => void;
@@ -12,14 +13,14 @@ export function Navigation({ onGoBack, onGoHome }: NavigationProps) {
 			className="border-b border-border bg-surface"
 		>
 			<div className="app-container flex min-h-16 items-center gap-2">
-				<button type="button" onClick={onGoBack} className="app-link">
+				<Button type="button" onClick={onGoBack} variant="ghost">
 					<ArrowLeft className="size-4" aria-hidden="true" />
 					戻る
-				</button>
-				<button type="button" onClick={onGoHome} className="app-link">
+				</Button>
+				<Button type="button" onClick={onGoHome} variant="ghost">
 					<Home className="size-4" aria-hidden="true" />
 					ホーム
-				</button>
+				</Button>
 			</div>
 		</nav>
 	);

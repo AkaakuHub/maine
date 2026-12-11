@@ -1,6 +1,6 @@
 import { Check, Edit, Trash2, X } from "lucide-react";
 import { useState } from "react";
-import { ToggleButton } from "../../components/ui/RadioGroup";
+import { Checkbox } from "@radix-ui/themes";
 import { cn } from "../../libs/utils";
 import type { ChapterSkipRule } from "../../types/Settings";
 
@@ -81,11 +81,10 @@ export function SkipRuleItem({
 				</>
 			) : (
 				<>
-					<ToggleButton
+					<Checkbox
 						checked={rule.enabled}
-						onToggle={() => onToggle(rule.id)}
-						variant="checkbox"
-						title={rule.enabled ? "無効にする" : "有効にする"}
+						onCheckedChange={() => onToggle(rule.id)}
+						aria-label={`${rule.pattern}のスキップ`}
 					/>
 					<span
 						className={cn(

@@ -1,3 +1,5 @@
+import { Input } from "../../ui/Input";
+import { SelectField } from "../../ui/SelectField";
 import { Switch } from "../../../components/ui/Switch";
 import {
 	SCHEDULE_INTERVAL_LABELS,
@@ -53,25 +55,20 @@ export function ScheduleSettings({
 								>
 									実行間隔
 								</label>
-								<select
+								<SelectField
 									id="interval-select"
 									value={settings.interval}
-									onChange={(e) =>
+									onChange={(value) =>
 										updateSetting(
 											"interval",
-											e.target.value as ScanScheduleSettings["interval"],
+											value as ScanScheduleSettings["interval"],
 										)
 									}
-									className="w-full px-4 py-3 bg-surface border border-border/30 rounded-lg focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
-								>
-									{Object.entries(SCHEDULE_INTERVAL_LABELS).map(
-										([value, label]) => (
-											<option key={value} value={value}>
-												{label}
-											</option>
-										),
+									options={Object.entries(SCHEDULE_INTERVAL_LABELS).map(
+										([value, label]) => ({ value, label }),
 									)}
-								</select>
+									className="w-full"
+								/>
 							</div>
 
 							{settings.interval !== "custom" && (
@@ -83,7 +80,7 @@ export function ScheduleSettings({
 										<label htmlFor="execution-hour" className="sr-only">
 											時
 										</label>
-										<input
+										<Input
 											id="execution-hour"
 											type="number"
 											value={settings.executionTime.hour}
@@ -99,13 +96,12 @@ export function ScheduleSettings({
 											min={0}
 											max={23}
 											aria-label="実行時刻（時）"
-											className="w-16 px-2 py-1 text-sm bg-surface-elevated border border-border rounded text-center focus:ring-2 focus:ring-primary focus:border-transparent"
 										/>
 										<span className="text-text-secondary">時</span>
 										<label htmlFor="execution-minute" className="sr-only">
 											分
 										</label>
-										<input
+										<Input
 											id="execution-minute"
 											type="number"
 											value={settings.executionTime.minute}
@@ -121,7 +117,6 @@ export function ScheduleSettings({
 											min={0}
 											max={59}
 											aria-label="実行時刻（分）"
-											className="w-16 px-2 py-1 text-sm bg-surface-elevated border border-border rounded text-center focus:ring-2 focus:ring-primary focus:border-transparent"
 										/>
 										<span className="text-text-secondary">分</span>
 										<div className="ml-4 text-sm text-text-muted">
@@ -179,7 +174,7 @@ export function ScheduleSettings({
 										実行日
 									</label>
 									<div className="flex items-center gap-2">
-										<input
+										<Input
 											id="monthly-day"
 											type="number"
 											value={settings.monthlyDay}
@@ -191,7 +186,6 @@ export function ScheduleSettings({
 											}
 											min={1}
 											max={31}
-											className="w-16 px-2 py-1 text-sm bg-surface-elevated border border-border rounded text-center focus:ring-2 focus:ring-primary focus:border-transparent"
 										/>
 										<span className="text-text-secondary">日</span>
 									</div>
@@ -208,7 +202,7 @@ export function ScheduleSettings({
 										実行間隔（時間）
 									</label>
 									<div className="flex items-center gap-2">
-										<input
+										<Input
 											id="custom-interval"
 											type="number"
 											value={settings.intervalHours}
@@ -220,7 +214,7 @@ export function ScheduleSettings({
 											}
 											min={1}
 											max={672}
-											className="w-20 px-2 py-1 text-sm bg-surface-elevated border border-border rounded text-center focus:ring-2 focus:ring-primary focus:border-transparent"
+											className="w-20"
 										/>
 										<span className="text-text-secondary">時間ごと</span>
 									</div>
@@ -262,7 +256,7 @@ export function ScheduleSettings({
 								最大実行時間
 							</label>
 							<div className="flex items-center gap-2">
-								<input
+								<Input
 									id="max-execution-time"
 									type="number"
 									value={settings.maxExecutionTimeMinutes}
@@ -278,7 +272,7 @@ export function ScheduleSettings({
 									max={
 										SCHEDULE_SETTINGS_CONSTRAINTS.maxExecutionTimeMinutes.max
 									}
-									className="w-20 px-2 py-1 text-sm bg-surface-elevated border border-border rounded text-center focus:ring-2 focus:ring-primary focus:border-transparent"
+									className="w-20"
 								/>
 								<span className="text-text-secondary">分</span>
 								<div className="text-xs text-text-muted ml-2">

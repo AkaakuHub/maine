@@ -1,4 +1,5 @@
-import { Loader2, Pause, Play, Square } from "lucide-react";
+import { IconButton } from "@radix-ui/themes";
+import { Pause, Play, Square } from "lucide-react";
 import { useState } from "react";
 import type { useScanProgress } from "../../hooks/useScanProgress";
 import { cn } from "../../libs/utils";
@@ -21,15 +22,12 @@ export function ScanControlButtons({
 	size = "md",
 	showLabels = true,
 }: ScanControlButtonsProps) {
-	const [loading, setLoading] = useState<string | null>(null);
+	const [loading, setLoading] = useState<"pause" | "resume" | "cancel" | null>(
+		null,
+	);
+	const buttonSize = { sm: "2", md: "3", lg: "4" } as const;
 
 	// ボタンサイズのスタイル
-	const sizeStyles = {
-		sm: "h-8 w-8 text-sm",
-		md: "h-10 w-10 text-base",
-		lg: "h-12 w-12 text-lg",
-	};
-
 	const iconSizeStyles = {
 		sm: "h-4 w-4",
 		md: "h-5 w-5",
@@ -73,64 +71,47 @@ export function ScanControlButtons({
 		<div className={cn("flex items-center gap-2", className)}>
 			{/* 一時停止/再開ボタン */}
 			{scanProgress.isPaused ? (
-				<button
+				<IconButton
 					type="button"
 					onClick={handleResume}
 					disabled={!scanProgress.canResume || loading !== null}
-					className={cn(
-						"flex items-center justify-center rounded-full transition-colors",
-						"bg-primary text-text-inverse hover:bg-primary/90",
-						"disabled:opacity-50 disabled:cursor-not-allowed",
-						sizeStyles[size],
-					)}
+					loading={loading === "resume"}
+					variant="solid"
+					size={buttonSize[size]}
+					aria-label="スキャンを再開"
 					title="スキャンを再開"
 				>
-					{loading === "resume" ? (
-						<Loader2 className={cn("animate-spin", iconSizeStyles[size])} />
-					) : (
-						<Play className={cn("ml-0.5", iconSizeStyles[size])} />
-					)}
-				</button>
+					<Play className={iconSizeStyles[size]} />
+				</IconButton>
 			) : (
-				<button
+				<IconButton
 					type="button"
 					onClick={handlePause}
 					disabled={!scanProgress.canPause || loading !== null}
-					className={cn(
-						"flex items-center justify-center rounded-full transition-colors",
-						"bg-warning text-text-inverse hover:bg-warning/90",
-						"disabled:opacity-50 disabled:cursor-not-allowed",
-						sizeStyles[size],
-					)}
+					loading={loading === "pause"}
+					variant="soft"
+					size={buttonSize[size]}
+					aria-label="スキャンを一時停止"
 					title="スキャンを一時停止"
 				>
-					{loading === "pause" ? (
-						<Loader2 className={cn("animate-spin", iconSizeStyles[size])} />
-					) : (
-						<Pause className={iconSizeStyles[size]} />
-					)}
-				</button>
+					<Pause className={iconSizeStyles[size]} />
+				</IconButton>
 			)}
 
 			{/* キャンセルボタン */}
-			<button
+			<IconButton
 				type="button"
 				onClick={handleCancel}
 				disabled={!scanProgress.canCancel || loading !== null}
-				className={cn(
-					"flex items-center justify-center rounded-full transition-colors",
-					"bg-error text-text-inverse hover:bg-error/90",
-					"disabled:opacity-50 disabled:cursor-not-allowed",
-					sizeStyles[size],
-				)}
+				loading={loading === "cancel"}
+				variant="soft"
+				size={buttonSize[size]}
+				aria-label="スキャンをキャンセル"
 				title="スキャンをキャンセル"
+				color="ruby"
 			>
-				{loading === "cancel" ? (
-					<Loader2 className={cn("animate-spin", iconSizeStyles[size])} />
-				) : (
-					<Square className={iconSizeStyles[size]} />
-				)}
-			</button>
+				<Square className={iconSizeStyles[size]} />
+			</IconButton>
 
 			{/* ラベル表示 */}
 			{showLabels && (

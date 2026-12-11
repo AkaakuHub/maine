@@ -37,7 +37,10 @@ export function useKeyboardShortcuts({
 			if (
 				e.defaultPrevented ||
 				e.target instanceof HTMLInputElement ||
-				(e.target instanceof Element && e.target.closest("dialog:modal"))
+				(e.target instanceof Element &&
+					e.target.closest(
+						'[role="dialog"][data-state="open"], [role="slider"]',
+					))
 			)
 				return;
 

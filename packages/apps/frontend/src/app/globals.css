@@ -1,3 +1,11 @@
+@layer theme, base, radix, components, utilities;
+@import "@radix-ui/themes/tokens/colors/gray.css" layer(radix);
+@import "@radix-ui/themes/tokens/colors/slate.css" layer(radix);
+@import "@radix-ui/themes/tokens/colors/red.css" layer(radix);
+@import "@radix-ui/themes/tokens/colors/ruby.css" layer(radix);
+@import "@radix-ui/themes/tokens/base.css" layer(radix);
+@import "@radix-ui/themes/components.css" layer(radix);
+@import "@radix-ui/themes/utilities.css" layer(radix);
 @import "tailwindcss";
 @source "../../../../libs/src";
 
@@ -209,54 +217,8 @@ html {
 	object-fit: contain;
 }
 
-.progress-slider::-webkit-slider-thumb {
-	appearance: none;
-	height: 16px;
-	width: 16px;
-	border-radius: 50%;
-	background: #d81c2f;
-	cursor: pointer;
-	border: 2px solid white;
-	box-shadow: 0 2px 8px rgba(216, 28, 47, 0.4);
-}
-
-.progress-slider::-moz-range-thumb {
-	height: 16px;
-	width: 16px;
-	border-radius: 50%;
-	background: #d81c2f;
-	cursor: pointer;
-	border: 2px solid white;
-	box-shadow: 0 2px 8px rgba(216, 28, 47, 0.4);
-}
-
-.volume-slider::-webkit-slider-thumb {
-	appearance: none;
-	height: 12px;
-	width: 12px;
-	border-radius: 50%;
-	background: #d81c2f;
-	cursor: pointer;
-	border: 2px solid white;
-	box-shadow: 0 2px 6px rgba(216, 28, 47, 0.4);
-}
-
-.volume-slider::-moz-range-thumb {
-	height: 12px;
-	width: 12px;
-	border-radius: 50%;
-	background: #d81c2f;
-	cursor: pointer;
-	border: 2px solid white;
-	box-shadow: 0 2px 6px rgba(216, 28, 47, 0.4);
-}
-
 @utility app-container {
 	@apply mx-auto w-full max-w-screen-2xl px-4 sm:px-8 lg:px-12;
-}
-
-@utility app-panel {
-	@apply min-w-0 rounded-2xl border border-border bg-surface p-4 sm:p-6;
 }
 
 @utility app-heading {
@@ -267,6 +229,38 @@ html {
 	@apply grid min-h-dvh place-items-center bg-surface-variant px-4 py-8;
 }
 
-@utility app-link {
-	@apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium text-text-secondary hover:bg-surface-hover hover:text-text focus-visible:outline-2 focus-visible:outline-border-focus;
+.radix-themes[data-accent-color="red"] {
+	--default-font-family: var(--font-sans);
+	--accent-3: color-mix(
+		in srgb,
+		var(--color-primary) 10%,
+		var(--color-surface)
+	);
+	--accent-4: color-mix(
+		in srgb,
+		var(--color-primary) 15%,
+		var(--color-surface)
+	);
+	--accent-5: color-mix(
+		in srgb,
+		var(--color-primary) 20%,
+		var(--color-surface)
+	);
+	--accent-8: var(--color-border-focus);
+	--accent-9: var(--color-primary);
+	--accent-10: var(--color-primary-hover);
+	--accent-11: var(--color-primary);
+	--accent-a3: color-mix(in srgb, var(--color-primary) 10%, transparent);
+	--accent-a4: color-mix(in srgb, var(--color-primary) 15%, transparent);
+	--accent-a5: color-mix(in srgb, var(--color-primary) 20%, transparent);
+	--accent-a8: var(--color-border-focus);
+	--accent-a9: var(--color-primary);
+	--accent-a10: var(--color-primary-hover);
+	--accent-a11: var(--color-primary);
+	--accent-contrast: var(--color-text-inverse);
+	--focus-8: var(--color-border-focus);
+}
+
+.rt-DialogOverlay {
+	z-index: 60;
 }

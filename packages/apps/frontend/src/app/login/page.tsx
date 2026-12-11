@@ -3,10 +3,12 @@ import {
 	AuthGuard,
 	Brand,
 	Button,
+	PasswordInput,
 	Input,
 	useAuthStore,
+	Card,
 } from "@maine/libs";
-import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useNavigate } from "react-router";
 import { useEffect, useState } from "react";
 
@@ -111,127 +113,116 @@ function LoginContent() {
 
 	return (
 		<main className="app-center">
-			<section className="app-panel w-full max-w-md space-y-6 sm:p-8">
-				<header className="space-y-4">
-					<Brand />
-					<h1 className="text-2xl font-bold tracking-tight text-text">
-						{isLogin
-							? "ログイン"
-							: isFirstUser
-								? "管理者アカウントの作成"
-								: "アカウントの作成"}
-					</h1>
-				</header>
+			<Card asChild size="3">
+				<section className="w-full max-w-md space-y-6 sm:p-8">
+					<header className="space-y-4">
+						<Brand />
+						<h1 className="text-2xl font-bold tracking-tight text-text">
+							{isLogin
+								? "ログイン"
+								: isFirstUser
+									? "管理者アカウントの作成"
+									: "アカウントの作成"}
+						</h1>
+					</header>
 
-				{/* フォーム */}
-				<form onSubmit={handleSubmit} className="space-y-6">
-					{/* ユーザー名 */}
-					<div>
-						<label
-							htmlFor="username"
-							className="block text-sm font-medium text-text mb-2"
-						>
-							ユーザー名
-						</label>
-						<Input
-							id="username"
-							name="username"
-							type="text"
-							required
-							value={formData.username}
-							onChange={handleChange}
-							className="min-h-11 focus-visible:border-border-focus focus-visible:ring-1 focus-visible:ring-border-focus"
-							autoComplete="username"
-						/>
-					</div>
-
-					{/* メールアドレス（一般ユーザー登録時のみ） */}
-					{!isLogin && !isFirstUser && (
+					{/* フォーム */}
+					<form onSubmit={handleSubmit} className="space-y-6">
+						{/* ユーザー名 */}
 						<div>
 							<label
-								htmlFor="email"
+								htmlFor="username"
 								className="block text-sm font-medium text-text mb-2"
 							>
-								メールアドレス
+								ユーザー名
 							</label>
 							<Input
-								id="email"
-								name="email"
-								type="email"
+								id="username"
+								name="username"
+								type="text"
 								required
-								value={formData.email}
+								value={formData.username}
 								onChange={handleChange}
-								className="min-h-11 focus-visible:border-border-focus focus-visible:ring-1 focus-visible:ring-border-focus"
-								autoComplete="email"
+								autoComplete="username"
 							/>
 						</div>
-					)}
 
-					{/* パスワード */}
-					<div>
-						<label
-							htmlFor="password"
-							className="block text-sm font-medium text-text mb-2"
-						>
-							パスワード
-						</label>
-						<div className="relative">
-							<Input
+						{/* メールアドレス（一般ユーザー登録時のみ） */}
+						{!isLogin && !isFirstUser && (
+							<div>
+								<label
+									htmlFor="email"
+									className="block text-sm font-medium text-text mb-2"
+								>
+									メールアドレス
+								</label>
+								<Input
+									id="email"
+									name="email"
+									type="email"
+									required
+									value={formData.email}
+									onChange={handleChange}
+									autoComplete="email"
+								/>
+							</div>
+						)}
+
+						{/* パスワード */}
+						<div>
+							<label
+								htmlFor="password"
+								className="block text-sm font-medium text-text mb-2"
+							>
+								パスワード
+							</label>
+							<PasswordInput
 								id="password"
 								name="password"
-								type={showPassword ? "text" : "password"}
+								visible={showPassword}
+								onToggle={togglePasswordVisibility}
+								visibilityLabel="パスワード"
 								required
 								value={formData.password}
 								onChange={handleChange}
-								className="min-h-11 focus-visible:border-border-focus focus-visible:ring-1 focus-visible:ring-border-focus pr-10"
 								autoComplete={isLogin ? "current-password" : "new-password"}
 								minLength={6}
 							/>
-							<button
-								type="button"
-								onClick={togglePasswordVisibility}
-								className="absolute inset-y-0 right-2 flex items-center text-text-secondary hover:text-text"
-								aria-label={
-									showPassword ? "パスワードを非表示" : "パスワードを表示"
-								}
+						</div>
+
+						{/* エラーメッセージ */}
+						{error && (
+							<div
+								role="alert"
+								className="bg-error/10 border border-error/50 text-error px-4 py-3 rounded-md space-y-1"
 							>
-								{showPassword ? (
-									<EyeOff className="h-4 w-4" />
-								) : (
-									<Eye className="h-4 w-4" />
-								)}
-							</button>
-						</div>
-					</div>
+								{error.split("\n").map((line) => (
+									<p key={`login-error-${line}`}>{line}</p>
+								))}
+							</div>
+						)}
 
-					{/* エラーメッセージ */}
-					{error && (
-						<div
-							role="alert"
-							className="bg-error/10 border border-error/50 text-error px-4 py-3 rounded-md space-y-1"
+						<Button
+							type="submit"
+							loading={isLoading}
+							className="w-full min-h-11"
 						>
-							{error.split("\n").map((line) => (
-								<p key={`login-error-${line}`}>{line}</p>
-							))}
-						</div>
+							{isLogin ? "ログイン" : isFirstUser ? "管理者として登録" : "登録"}
+						</Button>
+					</form>
+
+					{!isFirstUser && (
+						<Button
+							type="button"
+							variant="ghost"
+							onClick={toggleMode}
+							className="w-full min-h-10"
+						>
+							{isLogin ? "アカウントを作成" : "ログインへ戻る"}
+						</Button>
 					)}
-
-					<Button type="submit" loading={isLoading} className="w-full min-h-11">
-						{isLogin ? "ログイン" : isFirstUser ? "管理者として登録" : "登録"}
-					</Button>
-				</form>
-
-				{!isFirstUser && (
-					<Button
-						type="button"
-						variant="ghost"
-						onClick={toggleMode}
-						className="w-full min-h-10"
-					>
-						{isLogin ? "アカウントを作成" : "ログインへ戻る"}
-					</Button>
-				)}
-			</section>
+				</section>
+			</Card>
 		</main>
 	);
 }

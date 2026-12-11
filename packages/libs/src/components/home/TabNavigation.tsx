@@ -1,7 +1,6 @@
+import { SegmentedControl } from "@radix-ui/themes";
 import { Clock3, Grid, List, Video } from "lucide-react";
 import type { HomeTab, ViewMode } from "../../stores/appStateStore";
-import { cn } from "../../libs/utils";
-import Button from "../ui/Button";
 
 interface TabNavigationProps {
 	activeTab: HomeTab;
@@ -27,50 +26,45 @@ export function TabNavigation({
 	onViewModeChange,
 }: TabNavigationProps) {
 	return (
-		<div className="flex flex-wrap items-center justify-between gap-x-2 border-b border-border">
-			<nav aria-label="ライブラリ" className="flex gap-3 sm:gap-5">
+		<div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+			<SegmentedControl.Root
+				size="3"
+				value={activeTab}
+				onValueChange={(value) => {
+					const tab = tabs.find(({ id }) => id === value);
+					if (tab) onTabChange(tab.id);
+				}}
+				aria-label="ライブラリ"
+			>
 				{tabs.map(({ id, label, Icon }) => (
-					<button
-						type="button"
-						key={id}
-						onClick={() => onTabChange(id)}
-						aria-current={activeTab === id ? "true" : undefined}
-						className={cn(
-							"flex min-h-12 items-center gap-1.5 whitespace-nowrap border-b-2 px-1 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-border-focus",
-							activeTab === id
-								? "border-primary text-text"
-								: "border-transparent text-text-secondary hover:text-text",
-						)}
-					>
-						<Icon className="size-4" aria-hidden="true" />
-						{label}
-					</button>
+					<SegmentedControl.Item key={id} value={id}>
+						<span className="flex items-center gap-1.5">
+							<Icon className="size-4" aria-hidden="true" />
+							{label}
+						</span>
+					</SegmentedControl.Item>
 				))}
-			</nav>
-			<div
-				role="group"
+			</SegmentedControl.Root>
+			<SegmentedControl.Root
+				size="3"
+				value={viewMode}
+				onValueChange={(value) => {
+					const mode = modes.find(({ id }) => id === value);
+					if (mode) onViewModeChange(mode.id);
+				}}
 				aria-label="表示形式"
-				className="my-1 flex gap-1 rounded-lg bg-surface-elevated/50 p-1"
 			>
 				{modes.map(({ id, label, Icon }) => (
-					<Button
+					<SegmentedControl.Item
 						key={id}
-						type="button"
-						variant="ghost"
-						size="sm"
-						onClick={() => onViewModeChange(id)}
+						value={id}
 						title={label}
 						aria-label={label}
-						aria-pressed={viewMode === id}
-						className={cn(
-							"size-9 p-0",
-							viewMode === id && "bg-surface shadow-sm",
-						)}
 					>
-						<Icon className="size-4" />
-					</Button>
+						<Icon className="size-5" aria-hidden="true" />
+					</SegmentedControl.Item>
 				))}
-			</div>
+			</SegmentedControl.Root>
 		</div>
 	);
 }

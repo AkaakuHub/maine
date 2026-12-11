@@ -36,3 +36,5 @@ export { cn } from "./libs/utils";
 export { Brand } from "./components/ui/Brand";
 export { default as Button } from "./components/ui/Button";
 export { Input } from "./components/ui/Input";
+export { Card, Checkbox } from "@radix-ui/themes";
+export { PasswordInput } from "./components/ui/PasswordInput";

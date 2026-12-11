@@ -1,3 +1,5 @@
+import { Input } from "../../ui/Input";
+import { PlayerButton } from "../PlayerButton";
 import { Check, Edit, Trash2, X } from "lucide-react";
 import { cn } from "../../../libs/utils";
 import type { ChapterSkipRule } from "../../../types/Settings";
@@ -90,7 +92,7 @@ function ChapterSkipRuleRow({
 		<div className="flex items-center gap-2 rounded-2xl bg-surface px-3 py-3 ring-1 ring-border/60">
 			{isEditing ? (
 				<>
-					<input
+					<Input
 						type="text"
 						value={editPattern}
 						onChange={(event) => onEditPatternChange(event.target.value)}
@@ -105,24 +107,24 @@ function ChapterSkipRuleRow({
 							}
 						}}
 					/>
-					<button
+					<PlayerButton
 						type="button"
 						onClick={() => void onConfirmEdit(rule.id)}
 						className="text-primary transition-colors hover:text-primary/80"
 					>
 						<Check className="h-4 w-4" />
-					</button>
-					<button
+					</PlayerButton>
+					<PlayerButton
 						type="button"
 						onClick={onCancelEdit}
 						className="text-text-secondary transition-colors hover:text-text"
 					>
 						<X className="h-4 w-4" />
-					</button>
+					</PlayerButton>
 				</>
 			) : (
 				<>
-					<button
+					<PlayerButton
 						type="button"
 						onClick={() => onToggle(rule.id)}
 						className={cn(
@@ -135,7 +137,7 @@ function ChapterSkipRuleRow({
 						{rule.enabled ? (
 							<Check className="h-3 w-3 text-text-inverse" />
 						) : null}
-					</button>
+					</PlayerButton>
 					<span
 						className={cn(
 							"flex-1 text-sm",
@@ -144,20 +146,20 @@ function ChapterSkipRuleRow({
 					>
 						{rule.pattern}
 					</span>
-					<button
+					<PlayerButton
 						type="button"
 						onClick={() => onStartEdit(rule)}
 						className="text-text-secondary transition-colors hover:text-primary"
 					>
 						<Edit className="h-4 w-4" />
-					</button>
-					<button
+					</PlayerButton>
+					<PlayerButton
 						type="button"
 						onClick={() => onDelete(rule.id)}
 						className="text-text-secondary transition-colors hover:text-error"
 					>
 						<Trash2 className="h-4 w-4" />
-					</button>
+					</PlayerButton>
 				</>
 			)}
 		</div>

@@ -25,7 +25,7 @@ interface VideoElementState {
 	isBuffering: boolean;
 	isSeeking: boolean;
 	togglePlay: () => void;
-	handleSeek: (e: React.ChangeEvent<HTMLInputElement>) => void;
+	handleSeek: (time: number) => void;
 	handleSeekStart: () => void;
 	handleSeekEnd: (time: number) => void;
 	getSeekStep: () => number;
@@ -75,8 +75,7 @@ export function useVideoElement({
 	}, [videoRef, isPlaying]);
 
 	// シーク中（プレビュー表示のみ）
-	const handleSeek = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-		const time = Number.parseFloat(e.target.value);
+	const handleSeek = useCallback((time: number) => {
 		// シーク中は表示用の時間だけ更新
 		setCurrentTime(time);
 	}, []);

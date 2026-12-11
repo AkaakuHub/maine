@@ -1,3 +1,5 @@
+import { Input } from "../ui/Input";
+import Button from "../ui/Button";
 import {
 	AlertCircle,
 	CheckCircle,
@@ -9,7 +11,8 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { AuthAPI } from "../../api/auth";
-import { ToggleButton } from "../../components/ui/RadioGroup";
+import { Card, Checkbox } from "@radix-ui/themes";
+import { SelectField } from "../ui/SelectField";
 import { cn } from "../../libs/utils";
 import {
 	DEFAULT_SCAN_SETTINGS,
@@ -179,7 +182,7 @@ export function ScanSettingsPanel({ className }: ScanSettingsPanelProps) {
 						{label}
 					</label>
 					<div className="flex items-center gap-2">
-						<input
+						<Input
 							id={inputId}
 							type="number"
 							value={value}
@@ -187,7 +190,7 @@ export function ScanSettingsPanel({ className }: ScanSettingsPanelProps) {
 							min={min}
 							max={max}
 							step={step}
-							className="w-20 px-2 py-1 text-sm bg-surface-elevated border border-border rounded text-center focus:ring-2 focus:ring-primary focus:border-transparent"
+							className="w-20 [&>input]:text-center"
 						/>
 						{unit && (
 							<span className="text-xs text-text-secondary">{unit}</span>
@@ -225,18 +228,12 @@ export function ScanSettingsPanel({ className }: ScanSettingsPanelProps) {
 					>
 						{label}
 					</label>
-					<select
+					<SelectField
 						id={selectId}
 						value={value}
-						onChange={(e) => onChange(e.target.value)}
-						className="px-3 py-1 text-sm bg-surface-elevated border border-border rounded focus:ring-2 focus:ring-primary focus:border-transparent"
-					>
-						{options.map((option) => (
-							<option key={option.value} value={option.value}>
-								{option.label}
-							</option>
-						))}
-					</select>
+						onChange={onChange}
+						options={options}
+					/>
 				</div>
 				{description && (
 					<p className="text-xs text-text-muted">{description}</p>
@@ -261,10 +258,10 @@ export function ScanSettingsPanel({ className }: ScanSettingsPanelProps) {
 			<div className="space-y-2">
 				<div className="flex items-center justify-between">
 					<span className="text-sm font-medium text-text-primary">{label}</span>
-					<ToggleButton
+					<Checkbox
 						checked={checked}
-						onToggle={onChange}
-						variant="checkbox"
+						onCheckedChange={(value) => onChange(value === true)}
+						aria-label={label}
 					/>
 				</div>
 				{description && (
@@ -276,27 +273,17 @@ export function ScanSettingsPanel({ className }: ScanSettingsPanelProps) {
 
 	if (isLoading) {
 		return (
-			<div
-				className={cn(
-					"bg-surface rounded-lg border border-border p-6",
-					className,
-				)}
-			>
+			<Card size="3" className={className}>
 				<div className="flex items-center justify-center py-8">
 					<Loader2 className="h-6 w-6 animate-spin text-primary" />
 					<span className="ml-2 text-text-secondary">設定を読み込み中...</span>
 				</div>
-			</div>
+			</Card>
 		);
 	}
 
 	return (
-		<div
-			className={cn(
-				"bg-surface rounded-lg border border-border p-6",
-				className,
-			)}
-		>
+		<Card size="3" className={className}>
 			{/* ヘッダー */}
 			<div className="flex items-center justify-between mb-6">
 				<h3 className="text-lg font-semibold text-text-primary flex items-center gap-2">
@@ -305,28 +292,23 @@ export function ScanSettingsPanel({ className }: ScanSettingsPanelProps) {
 				</h3>
 
 				<div className="flex items-center gap-2">
-					<button
+					<Button
 						type="button"
 						onClick={resetSettings}
 						disabled={isLoading}
-						className="flex items-center gap-2 px-3 py-1.5 text-sm bg-surface-elevated text-text-secondary border border-border rounded hover:bg-surface-elevated/80 disabled:opacity-50"
+						variant="secondary"
 					>
 						<RotateCcw className="h-3 w-3" />
 						リセット
-					</button>
-					<button
-						type="button"
-						onClick={saveSettings}
-						disabled={isSaving}
-						className="text-text-inverse flex items-center gap-2 px-3 py-1.5 text-sm bg-primary text-primary-foreground rounded hover:bg-primary/90 disabled:opacity-50"
-					>
+					</Button>
+					<Button type="button" onClick={saveSettings} disabled={isSaving}>
 						{isSaving ? (
 							<Loader2 className="h-3 w-3 animate-spin" />
 						) : (
 							<Save className="h-3 w-3" />
 						)}
 						保存
-					</button>
+					</Button>
 				</div>
 			</div>
 
@@ -551,6 +533,6 @@ export function ScanSettingsPanel({ className }: ScanSettingsPanelProps) {
 					</div>
 				</div>
 			</div>
-		</div>
+		</Card>
 	);
 }
