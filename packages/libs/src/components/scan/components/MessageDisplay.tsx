@@ -14,8 +14,7 @@ export function MessageDisplay({ message }: MessageDisplayProps) {
 				message.type === "success" &&
 					"bg-primary/10 border-primary/20 text-primary",
 				message.type === "error" && "bg-error/10 border-error/20 text-error",
-				message.type === "info" &&
-					"bg-primary/10 border-primary/20 text-text-primary",
+				message.type === "info" && "bg-primary/10 border-primary/20 text-text",
 			)}
 		>
 			{message.type === "success" && <CheckCircle className="h-4 w-4" />}

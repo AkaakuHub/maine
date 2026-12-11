@@ -83,7 +83,7 @@ export function RangeSettingControls({
 				</div>
 			</div>
 
-			<div className="grid grid-cols-3 gap-2">
+			<div className="grid grid-cols-3 gap-1.5 sm:gap-2">
 				{presets.map((preset) => {
 					const isSelected = isPresetSelected(preset, value);
 					return (
@@ -92,7 +92,7 @@ export function RangeSettingControls({
 							type="button"
 							onClick={() => handleChange(preset)}
 							className={cn(
-								"rounded-2xl px-3 py-2 text-sm font-medium transition-colors",
+								"rounded-xl px-1.5 py-2 whitespace-normal text-sm font-medium transition-colors [overflow-wrap:anywhere] sm:px-3",
 								isSelected
 									? "bg-primary text-text-inverse"
 									: "bg-surface-elevated text-text-secondary hover:bg-surface-pressed hover:text-text",

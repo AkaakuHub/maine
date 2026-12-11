@@ -1,11 +1,14 @@
-import { ChevronDown, ChevronUp } from "lucide-react";
-import { useId } from "react";
+import { Badge, Card } from "@radix-ui/themes";
+import { ChevronDown } from "lucide-react";
+import { Collapsible } from "radix-ui";
+import type { ComponentType, ReactNode } from "react";
+import Button from "../ui/Button";
 
 interface SettingsSectionProps {
-	icon: React.ComponentType<{ className?: string }>;
+	icon: ComponentType<{ className?: string }>;
 	title: string;
 	badge?: string;
-	children: React.ReactNode;
+	children: ReactNode;
 	isExpanded: boolean;
 	onToggle: () => void;
 }
@@ -18,41 +21,33 @@ export function SettingsSection({
 	isExpanded,
 	onToggle,
 }: SettingsSectionProps) {
-	const contentId = useId();
 	return (
-		<div className="rounded-xl border border-border bg-surface">
-			<button
-				type="button"
-				onClick={onToggle}
-				aria-expanded={isExpanded}
-				aria-controls={contentId}
-				className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-3 text-left transition-colors hover:bg-surface-hover sm:px-4"
-			>
-				<div className="flex flex-wrap items-center gap-2">
-					<Icon className="h-5 w-5 text-primary" />
-					<span className="text-sm font-semibold text-text sm:text-base">
-						{title}
-					</span>
-					{badge && (
-						<div className="bg-primary/20 text-primary px-2 py-1 rounded text-xs">
-							{badge}
-						</div>
-					)}
-				</div>
-				{isExpanded ? (
-					<ChevronUp className="h-5 w-5 text-text-secondary" />
-				) : (
-					<ChevronDown className="h-5 w-5 text-text-secondary" />
-				)}
-			</button>
-
-			<div
-				id={contentId}
-				hidden={!isExpanded}
-				className="border-t border-border p-3 sm:p-4"
-			>
-				{isExpanded && children}
-			</div>
-		</div>
+		<Collapsible.Root open={isExpanded} onOpenChange={onToggle}>
+			<Card size="1">
+				<Collapsible.Trigger asChild>
+					<Button
+						variant="ghost"
+						className="h-auto w-full min-w-0 justify-between gap-2 whitespace-normal py-2 text-left text-text"
+					>
+						<span className="flex min-w-0 flex-wrap items-center gap-2">
+							<Icon className="size-5 shrink-0 text-primary" />
+							<span className="font-semibold [overflow-wrap:anywhere]">
+								{title}
+							</span>
+							{badge && <Badge>{badge}</Badge>}
+						</span>
+						<ChevronDown
+							className={
+								isExpanded ? "size-4 shrink-0 rotate-180" : "size-4 shrink-0"
+							}
+							aria-hidden="true"
+						/>
+					</Button>
+				</Collapsible.Trigger>
+				<Collapsible.Content className="mt-2 min-w-0 border-t border-border px-1 pt-3">
+					{children}
+				</Collapsible.Content>
+			</Card>
+		</Collapsible.Root>
 	);
 }

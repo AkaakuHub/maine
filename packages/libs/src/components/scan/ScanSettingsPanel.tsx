@@ -175,10 +175,7 @@ export function ScanSettingsPanel({ className }: ScanSettingsPanelProps) {
 		return (
 			<div className="space-y-2">
 				<div className="flex items-center justify-between">
-					<label
-						htmlFor={inputId}
-						className="text-sm font-medium text-text-primary"
-					>
+					<label htmlFor={inputId} className="text-sm font-medium text-text">
 						{label}
 					</label>
 					<div className="flex items-center gap-2">
@@ -222,10 +219,7 @@ export function ScanSettingsPanel({ className }: ScanSettingsPanelProps) {
 		return (
 			<div className="space-y-2">
 				<div className="flex items-center justify-between">
-					<label
-						htmlFor={selectId}
-						className="text-sm font-medium text-text-primary"
-					>
+					<label htmlFor={selectId} className="text-sm font-medium text-text">
 						{label}
 					</label>
 					<SelectField
@@ -257,7 +251,7 @@ export function ScanSettingsPanel({ className }: ScanSettingsPanelProps) {
 		return (
 			<div className="space-y-2">
 				<div className="flex items-center justify-between">
-					<span className="text-sm font-medium text-text-primary">{label}</span>
+					<span className="text-sm font-medium text-text">{label}</span>
 					<Checkbox
 						checked={checked}
 						onCheckedChange={(value) => onChange(value === true)}
@@ -286,7 +280,7 @@ export function ScanSettingsPanel({ className }: ScanSettingsPanelProps) {
 		<Card size="3" className={className}>
 			{/* ヘッダー */}
 			<div className="flex items-center justify-between mb-6">
-				<h3 className="text-lg font-semibold text-text-primary flex items-center gap-2">
+				<h3 className="text-lg font-semibold text-text flex items-center gap-2">
 					<Settings className="h-5 w-5" />
 					スキャン設定
 				</h3>
@@ -322,7 +316,7 @@ export function ScanSettingsPanel({ className }: ScanSettingsPanelProps) {
 						message.type === "error" &&
 							"bg-error/10 border-error/20 text-error",
 						message.type === "info" &&
-							"bg-primary/10 border-primary/20 text-text-primary",
+							"bg-primary/10 border-primary/20 text-text",
 					)}
 				>
 					{message.type === "success" && <CheckCircle className="h-4 w-4" />}
@@ -336,7 +330,7 @@ export function ScanSettingsPanel({ className }: ScanSettingsPanelProps) {
 			<div className="space-y-6">
 				{/* 基本設定 */}
 				<div>
-					<h4 className="text-md font-medium text-text-primary mb-3 border-b border-border pb-2">
+					<h4 className="text-base font-medium text-text mb-3 border-b border-border pb-2">
 						基本設定
 					</h4>
 					<div className="space-y-4">
@@ -386,7 +380,7 @@ export function ScanSettingsPanel({ className }: ScanSettingsPanelProps) {
 
 				{/* パフォーマンス設定 */}
 				<div>
-					<h4 className="text-md font-medium text-text-primary mb-3 border-b border-border pb-2">
+					<h4 className="text-base font-medium text-text mb-3 border-b border-border pb-2">
 						パフォーマンス設定
 					</h4>
 					<div className="space-y-4">
@@ -431,7 +425,7 @@ export function ScanSettingsPanel({ className }: ScanSettingsPanelProps) {
 
 				{/* 自動一時停止設定 */}
 				<div>
-					<h4 className="text-md font-medium text-text-primary mb-3 border-b border-border pb-2">
+					<h4 className="text-base font-medium text-text mb-3 border-b border-border pb-2">
 						自動一時停止設定
 					</h4>
 					<div className="space-y-4">
@@ -502,7 +496,7 @@ export function ScanSettingsPanel({ className }: ScanSettingsPanelProps) {
 
 				{/* デバッグ・監視設定 */}
 				<div>
-					<h4 className="text-md font-medium text-text-primary mb-3 border-b border-border pb-2">
+					<h4 className="text-base font-medium text-text mb-3 border-b border-border pb-2">
 						デバッグ・監視設定
 					</h4>
 					<div className="space-y-4">

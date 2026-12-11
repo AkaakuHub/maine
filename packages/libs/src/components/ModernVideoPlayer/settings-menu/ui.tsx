@@ -1,4 +1,5 @@
 import { PlayerButton } from "../PlayerButton";
+import { Switch } from "../../ui/Switch";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import type {
 	ComponentType,
@@ -62,6 +63,7 @@ export function SectionHeader({
 			<PlayerButton
 				type="button"
 				onClick={onBack}
+				aria-label="設定に戻る"
 				className="flex h-10 w-10 items-center justify-center rounded-2xl bg-surface text-text-secondary transition-colors hover:bg-surface-elevated hover:text-text"
 			>
 				<ChevronLeft className="h-5 w-5" />
@@ -82,53 +84,66 @@ export function SheetSection({ children }: SheetSectionProps) {
 	return <div className="space-y-1 px-2 pb-3">{children}</div>;
 }
 
-interface MenuRowProps {
+interface MenuItemProps {
 	icon: IconComponent;
 	label: string;
-	value?: string;
-	valueTone?: "default" | "primary" | "warning";
-	onClick: () => void;
-	trailing?: ReactNode;
+}
+
+const menuLayout =
+	"grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-2xl px-3 py-2.5 text-left sm:gap-3 sm:px-4";
+
+function MenuLabel({ icon: Icon, label }: MenuItemProps) {
+	return (
+		<>
+			<span className="grid size-9 place-items-center rounded-xl bg-surface-variant text-text-secondary sm:size-10">
+				<Icon className="size-5" />
+			</span>
+			<span className="min-w-0 whitespace-normal text-sm font-medium text-text [overflow-wrap:anywhere] sm:text-base">
+				{label}
+			</span>
+		</>
+	);
 }
 
 export function MenuRow({
-	icon: Icon,
+	icon,
 	label,
 	value,
-	valueTone = "default",
 	onClick,
-	trailing,
-}: MenuRowProps) {
+}: MenuItemProps & { value: string; onClick: () => void }) {
 	return (
 		<PlayerButton
-			type="button"
 			onClick={onClick}
-			className="group flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left transition-colors hover:bg-surface-elevated"
+			className={cn(menuLayout, "hover:bg-surface-hover")}
 		>
-			<div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-surface text-text-secondary ring-1 ring-border/60 transition-colors group-hover:bg-surface-pressed">
-				<Icon className="h-5 w-5" />
-			</div>
-			<div className="min-w-0 flex-1 text-base font-medium text-text">
-				{label}
-			</div>
-			{trailing ?? (
-				<div className="flex items-center gap-2">
-					{value ? (
-						<span
-							className={cn(
-								"text-sm font-medium",
-								valueTone === "warning" && "text-warning",
-								valueTone === "primary" && "text-primary",
-								valueTone === "default" && "text-text-secondary",
-							)}
-						>
-							{value}
-						</span>
-					) : null}
-					<ChevronRight className="h-5 w-5 text-text-secondary" />
-				</div>
-			)}
+			<MenuLabel icon={icon} label={label} />
+			<span className="flex max-w-28 items-center justify-end gap-1 text-sm text-primary sm:gap-2">
+				<span className="min-w-0 whitespace-normal text-right [overflow-wrap:anywhere]">
+					{value}
+				</span>
+				<ChevronRight
+					className="size-4 shrink-0 text-text-secondary"
+					aria-hidden="true"
+				/>
+			</span>
 		</PlayerButton>
+	);
+}
+
+export function MenuSwitch({
+	icon,
+	label,
+	checked,
+	onCheckedChange,
+}: MenuItemProps & {
+	checked: boolean;
+	onCheckedChange: (checked: boolean) => void;
+}) {
+	return (
+		<label className={cn(menuLayout, "cursor-pointer hover:bg-surface-hover")}>
+			<MenuLabel icon={icon} label={label} />
+			<Switch checked={checked} onCheckedChange={onCheckedChange} />
+		</label>
 	);
 }
 
@@ -150,7 +165,7 @@ export function OptionButton({
 			type="button"
 			onClick={onClick}
 			className={cn(
-				"flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left transition-colors",
+				menuLayout,
 				selected ? "bg-surface-elevated" : "hover:bg-surface-elevated",
 			)}
 		>
@@ -166,7 +181,7 @@ export function OptionButton({
 			</div>
 			<div
 				className={cn(
-					"min-w-0 flex-1 text-base font-medium",
+					"min-w-0 whitespace-normal text-sm font-medium [overflow-wrap:anywhere] sm:text-base",
 					selected ? "text-text" : "text-text-secondary",
 				)}
 			>

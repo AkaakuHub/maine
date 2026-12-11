@@ -340,7 +340,7 @@ function PermissionsManagementContent() {
 		setExpandedDirs(newExpanded);
 	};
 
-	const renderDirectoryNode = (node: DirectoryNode, level = 0) => {
+	const renderDirectoryNode = (node: DirectoryNode) => {
 		const isExpanded = expandedDirs.has(node.path);
 		const hasPermission = selectedUser?.permissions.some(
 			(p) => p.directoryPath === node.path,
@@ -351,21 +351,14 @@ function PermissionsManagementContent() {
 
 		return (
 			<div key={node.path} className="select-none">
-				<button
+				<Button
 					type="button"
-					className={cn(
-						"flex items-center gap-2 py-1 px-2 hover:bg-surface-elevated rounded cursor-pointer text-left w-full",
-						level > 0 && "ml-4",
-					)}
+					variant="ghost"
+					className="grid h-auto w-full min-w-0 grid-cols-[auto_auto_minmax(0,1fr)] justify-start gap-2 px-2 py-2 text-left whitespace-normal"
+					aria-expanded={isExpanded}
 					onClick={() => toggleDirectory(node.path)}
-					onKeyDown={(e) => {
-						if (e.key === "Enter" || e.key === " ") {
-							e.preventDefault();
-							toggleDirectory(node.path);
-						}
-					}}
 				>
-					{node.children.length > 0 && (
+					{
 						<span className="text-text-muted">
 							{isExpanded ? (
 								<ChevronDown className="w-4 h-4" />
@@ -373,7 +366,7 @@ function PermissionsManagementContent() {
 								<ChevronRight className="w-4 h-4" />
 							)}
 						</span>
-					)}
+					}
 					<Folder
 						className={cn(
 							"w-4 h-4",
@@ -382,17 +375,19 @@ function PermissionsManagementContent() {
 					/>
 					<span
 						className={cn(
-							"text-sm",
+							"min-w-0 [overflow-wrap:anywhere] text-sm",
 							hasPermission ? "text-text font-medium" : "text-text-muted",
 						)}
 					>
 						{node.name}
 					</span>
-					<span className="text-xs text-text-muted ml-auto">{node.path}</span>
-				</button>
+					<span className="col-start-3 min-w-0 text-xs text-text-muted [overflow-wrap:anywhere]">
+						{node.path}
+					</span>
+				</Button>
 
 				{isExpanded && (
-					<div className="ml-6">
+					<div className="ml-2 min-w-0 border-s border-border ps-2 sm:ml-4">
 						{/* 権限設定 */}
 						{selectedUser && (
 							<div className="flex items-center gap-2 py-1 px-2 bg-surface rounded mb-1">
@@ -441,9 +436,7 @@ function PermissionsManagementContent() {
 						)}
 
 						{/* 子ディレクトリ */}
-						{node.children.map((child) =>
-							renderDirectoryNode(child, level + 1),
-						)}
+						{node.children.map((child) => renderDirectoryNode(child))}
 					</div>
 				)}
 			</div>
@@ -552,11 +545,11 @@ function PermissionsManagementContent() {
 				<div className="min-w-0 lg:col-span-2">
 					{selectedUser ? (
 						<Card size="3">
-							<h2 className="text-lg font-semibold text-text mb-4">
+							<h2 className="mb-4 text-lg font-semibold text-text [overflow-wrap:anywhere]">
 								{selectedUser.username} の読み取り権限
 							</h2>
 
-							<div className="border border-border rounded-md p-4 max-h-96 overflow-y-auto">
+							<div className="max-h-96 min-w-0 overflow-auto rounded-lg border border-border p-2 sm:p-4">
 								{directories.length > 0 ? (
 									directories.map((dir) => renderDirectoryNode(dir))
 								) : (
@@ -575,10 +568,10 @@ function PermissionsManagementContent() {
 										{selectedUser.permissions.map((permission) => (
 											<div
 												key={permission.id}
-												className="flex items-center justify-between p-3 bg-surface-elevated rounded-md"
+												className="flex min-w-0 items-center justify-between gap-2 rounded-md bg-surface-variant p-3"
 											>
 												<div>
-													<div className="break-all font-medium text-text">
+													<div className="font-medium text-text [overflow-wrap:anywhere]">
 														{permission.directoryPath}
 													</div>
 													<div className="text-sm text-text-secondary">

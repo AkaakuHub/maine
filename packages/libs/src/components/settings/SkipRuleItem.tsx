@@ -1,6 +1,7 @@
 import { Check, Edit, Trash2, X } from "lucide-react";
 import { useState } from "react";
-import { Checkbox } from "@radix-ui/themes";
+import { Card, Checkbox, IconButton } from "@radix-ui/themes";
+import { Input } from "../ui/Input";
 import { cn } from "../../libs/utils";
 import type { ChapterSkipRule } from "../../types/Settings";
 
@@ -43,7 +44,7 @@ export function SkipRuleItem({
 	};
 
 	const handleKeyDown = (e: React.KeyboardEvent) => {
-		if (e.key === "Enter") {
+		if (e.key === "Enter" && !e.nativeEvent.isComposing && e.keyCode !== 229) {
 			e.preventDefault();
 			saveEdit();
 		} else if (e.key === "Escape") {
@@ -52,32 +53,38 @@ export function SkipRuleItem({
 	};
 
 	return (
-		<div className="flex items-center gap-3 p-3 bg-surface-elevated rounded-lg border border-border">
+		<Card size="1" className="flex min-w-0 items-center gap-2">
 			{isEditing ? (
 				<>
-					<input
+					<Input
 						type="text"
 						value={editPattern}
 						onChange={(e) => setEditPattern(e.target.value)}
-						className="flex-1 px-2 py-1 text-sm bg-surface border border-border rounded focus:outline-none focus:ring-1 focus:ring-primary/50 focus:border-primary"
+						className="min-w-0 flex-1"
+						size="2"
+						aria-label="スキップパターンを編集"
 						onKeyDown={handleKeyDown}
 					/>
-					<button
+					<IconButton
 						type="button"
 						onClick={saveEdit}
-						className="text-primary hover:text-primary/80 transition-colors"
-						title="保存"
+						size="2"
+						variant="soft"
+						color="gray"
+						aria-label="保存"
 					>
 						<Check className="w-4 h-4" />
-					</button>
-					<button
+					</IconButton>
+					<IconButton
 						type="button"
 						onClick={cancelEditing}
-						className="text-text-secondary hover:text-text transition-colors"
-						title="キャンセル"
+						size="2"
+						variant="soft"
+						color="gray"
+						aria-label="キャンセル"
 					>
 						<X className="w-4 h-4" />
-					</button>
+					</IconButton>
 				</>
 			) : (
 				<>
@@ -88,30 +95,34 @@ export function SkipRuleItem({
 					/>
 					<span
 						className={cn(
-							"flex-1 text-sm",
+							"min-w-0 flex-1 text-sm [overflow-wrap:anywhere]",
 							rule.enabled ? "text-text" : "text-text-secondary line-through",
 						)}
 					>
 						{rule.pattern}
 					</span>
-					<button
+					<IconButton
 						type="button"
 						onClick={startEditing}
-						className="text-text-secondary hover:text-primary transition-colors p-1"
-						title="編集"
+						size="2"
+						variant="soft"
+						color="gray"
+						aria-label="編集"
 					>
 						<Edit className="h-4 w-4" />
-					</button>
-					<button
+					</IconButton>
+					<IconButton
 						type="button"
 						onClick={() => onDelete(rule.id)}
-						className="text-text-secondary hover:text-error transition-colors p-1"
-						title="削除"
+						size="2"
+						variant="soft"
+						color="ruby"
+						aria-label="削除"
 					>
 						<Trash2 className="h-4 w-4" />
-					</button>
+					</IconButton>
 				</>
 			)}
-		</div>
+		</Card>
 	);
 }

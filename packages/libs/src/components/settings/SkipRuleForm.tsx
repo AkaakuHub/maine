@@ -1,5 +1,5 @@
 import { Plus } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import Button from "../ui/Button";
 import { Input } from "../../components/ui/Input";
 
@@ -9,6 +9,7 @@ interface SkipRuleFormProps {
 }
 
 export function SkipRuleForm({ onAdd, isLoading }: SkipRuleFormProps) {
+	const patternId = useId();
 	const [pattern, setPattern] = useState("");
 
 	const handleSubmit = async () => {
@@ -23,7 +24,12 @@ export function SkipRuleForm({ onAdd, isLoading }: SkipRuleFormProps) {
 	};
 
 	const handleKeyDown = (e: React.KeyboardEvent) => {
-		if (e.key === "Enter" && pattern.trim()) {
+		if (
+			e.key === "Enter" &&
+			!e.nativeEvent.isComposing &&
+			e.keyCode !== 229 &&
+			pattern.trim()
+		) {
 			e.preventDefault();
 			handleSubmit();
 		}
@@ -32,15 +38,15 @@ export function SkipRuleForm({ onAdd, isLoading }: SkipRuleFormProps) {
 	return (
 		<div className="mb-4">
 			<label
-				htmlFor="new-pattern-input"
+				htmlFor={patternId}
 				className="block text-sm font-medium text-text mb-2"
 			>
 				新しいスキップパターン
 			</label>
 			<div className="flex gap-2">
-				<div className="flex-1">
+				<div className="min-w-0 flex-1">
 					<Input
-						id="new-pattern-input"
+						id={patternId}
 						value={pattern}
 						onChange={(e) => setPattern(e.target.value)}
 						placeholder="CM、OP、EDなど"

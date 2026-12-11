@@ -49,7 +49,7 @@ export function ScanSchedulePanel({ className }: ScanSchedulePanelProps) {
 		>
 			{/* ヘッダー */}
 			<div className="flex items-center justify-between mb-6">
-				<h3 className="text-lg font-semibold text-text-primary flex items-center gap-2">
+				<h3 className="text-lg font-semibold text-text flex items-center gap-2">
 					<Calendar className="h-5 w-5" />
 					定期実行スケジュール
 				</h3>

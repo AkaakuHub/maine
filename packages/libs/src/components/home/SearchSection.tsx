@@ -167,7 +167,7 @@ export function SearchSection({
 						/>
 
 						{shouldShowSuggestions ? (
-							<div className="absolute left-0 right-0 top-[calc(100%+0.5rem)] overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl">
+							<div className="absolute left-0 right-0 top-[calc(100%+0.5rem)] max-h-72 overflow-auto overscroll-contain rounded-xl border border-border bg-surface shadow-lg">
 								<div className="bg-surface px-2 py-1.5">
 									{filteredSearches.map((item) => (
 										<div

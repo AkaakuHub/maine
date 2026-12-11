@@ -1,3 +1,4 @@
+import Button from "../../ui/Button";
 import { Input } from "../../ui/Input";
 import { SelectField } from "../../ui/SelectField";
 import { Switch } from "../../../components/ui/Switch";
@@ -24,17 +25,14 @@ export function ScheduleSettings({
 	return (
 		<div className="space-y-8">
 			{/* 基本設定 */}
-			<div className="bg-surface-elevated rounded-xl border border-border/50 shadow-sm overflow-hidden">
-				<div className="px-6 py-4 border-b border-border/30 bg-gradient-to-r from-surface-elevated to-surface">
-					<h4 className="font-semibold text-text-primary">基本設定</h4>
+			<div className="bg-surface-elevated rounded-xl border border-border/50">
+				<div className="px-3 py-4 sm:px-6 border-b border-border/30 bg-gradient-to-r from-surface-elevated to-surface">
+					<h4 className="font-semibold text-text">基本設定</h4>
 				</div>
-				<div className="p-6">
+				<div className="p-3 sm:p-6">
 					{/* 有効/無効切り替え */}
 					<div className="flex items-center justify-between p-4 bg-surface rounded-lg border border-border/20">
-						<label
-							htmlFor="schedule-enabled"
-							className="font-medium text-text-primary"
-						>
+						<label htmlFor="schedule-enabled" className="font-medium text-text">
 							定期走査
 						</label>
 						<Switch
@@ -51,7 +49,7 @@ export function ScheduleSettings({
 							<div className="space-y-3">
 								<label
 									htmlFor="interval-select"
-									className="block font-medium text-text-primary"
+									className="block font-medium text-text"
 								>
 									実行間隔
 								</label>
@@ -73,15 +71,16 @@ export function ScheduleSettings({
 
 							{settings.interval !== "custom" && (
 								<div className="space-y-2">
-									<span className="text-sm font-medium text-text-primary">
+									<span className="text-sm font-medium text-text">
 										実行時刻
 									</span>
-									<div className="flex items-center gap-2">
+									<div className="flex flex-wrap items-center gap-2">
 										<label htmlFor="execution-hour" className="sr-only">
 											時
 										</label>
 										<Input
 											id="execution-hour"
+											className="w-16 min-w-0"
 											type="number"
 											value={settings.executionTime.hour}
 											onChange={(e) =>
@@ -103,6 +102,7 @@ export function ScheduleSettings({
 										</label>
 										<Input
 											id="execution-minute"
+											className="w-16 min-w-0"
 											type="number"
 											value={settings.executionTime.minute}
 											onChange={(e) =>
@@ -119,7 +119,7 @@ export function ScheduleSettings({
 											aria-label="実行時刻（分）"
 										/>
 										<span className="text-text-secondary">分</span>
-										<div className="ml-4 text-sm text-text-muted">
+										<div className="text-sm text-text-muted">
 											{formatTime(
 												settings.executionTime.hour,
 												settings.executionTime.minute,
@@ -132,12 +132,12 @@ export function ScheduleSettings({
 							{/* 週次設定 */}
 							{settings.interval === "weekly" && (
 								<div className="space-y-2">
-									<span className="text-sm font-medium text-text-primary">
+									<span className="text-sm font-medium text-text">
 										実行する曜日
 									</span>
 									<div className="grid grid-cols-7 gap-1">
 										{WEEKDAY_LABELS.map((day, index) => (
-											<button
+											<Button
 												key={day}
 												type="button"
 												aria-pressed={settings.weeklyDays.includes(index)}
@@ -151,14 +151,17 @@ export function ScheduleSettings({
 														: [...settings.weeklyDays, index].sort();
 													updateSetting("weeklyDays", newDays);
 												}}
-												className={`text-text-inverse p-2 text-xs rounded border transition-colors ${
+												variant={
 													settings.weeklyDays.includes(index)
-														? "bg-primary text-primary-foreground border-primary"
-														: "bg-surface-elevated text-text-secondary border-border hover:bg-surface-hover"
-												}`}
+														? "primary"
+														: "secondary"
+												}
+												size="sm"
+												className="min-w-0 px-0"
+												aria-label={day}
 											>
 												{day.charAt(0)}
-											</button>
+											</Button>
 										))}
 									</div>
 								</div>
@@ -169,7 +172,7 @@ export function ScheduleSettings({
 								<div className="space-y-2">
 									<label
 										htmlFor="monthly-day"
-										className="text-sm font-medium text-text-primary"
+										className="text-sm font-medium text-text"
 									>
 										実行日
 									</label>
@@ -197,7 +200,7 @@ export function ScheduleSettings({
 								<div className="space-y-2">
 									<label
 										htmlFor="custom-interval"
-										className="text-sm font-medium text-text-primary"
+										className="text-sm font-medium text-text"
 									>
 										実行間隔（時間）
 									</label>
@@ -228,14 +231,14 @@ export function ScheduleSettings({
 			{/* 詳細設定 */}
 			{settings.enabled && (
 				<div>
-					<h4 className="text-md font-medium text-text-primary mb-3 border-b border-border pb-2">
+					<h4 className="text-base font-medium text-text mb-3 border-b border-border pb-2">
 						詳細設定
 					</h4>
 					<div className="space-y-4">
 						<div className="flex items-center justify-between">
 							<label
 								htmlFor="schedule-skip-running"
-								className="text-sm font-medium text-text-primary"
+								className="text-sm font-medium text-text"
 							>
 								手動走査中はスキップ
 							</label>
@@ -251,7 +254,7 @@ export function ScheduleSettings({
 						<div className="space-y-2">
 							<label
 								htmlFor="max-execution-time"
-								className="text-sm font-medium text-text-primary"
+								className="text-sm font-medium text-text"
 							>
 								最大実行時間
 							</label>

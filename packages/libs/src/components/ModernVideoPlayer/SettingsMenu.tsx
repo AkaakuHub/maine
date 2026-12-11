@@ -73,10 +73,14 @@ export default function SettingsMenu({
 			<div
 				ref={settingsRef}
 				className={cn(
-					"mx-auto mb-0 w-full max-w-[40rem] rounded-t-[28px] border border-b-0 border-border bg-surface-variant pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)] shadow-2xl transition-transform duration-200 ease-out will-change-transform",
-					!isDragging && (isVisible ? "translate-y-0" : "translate-y-full"),
+					"mx-auto min-w-0 w-full max-w-[40rem] max-h-[calc(100dvh-env(safe-area-inset-top,0px))] overflow-y-auto overscroll-contain rounded-t-[28px] border border-b-0 border-border bg-surface pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)] shadow-2xl transition-transform duration-200 ease-out",
+					isDragging && "transition-none",
 				)}
-				style={{ transform: `translateY(${dragOffsetY}px)` }}
+				style={{
+					transform: isVisible
+						? `translateY(${dragOffsetY}px)`
+						: "translateY(100%)",
+				}}
 			>
 				{settingsView === "main" ? (
 					<MainSettingsPanel
