@@ -1,4 +1,4 @@
-import { Select } from "@radix-ui/themes";
+import { cn } from "../../libs/utils";
 
 export function SelectField<Value extends string>({
 	value,
@@ -16,22 +16,24 @@ export function SelectField<Value extends string>({
 	className?: string;
 }) {
 	return (
-		<Select.Root
+		<select
+			id={id}
+			aria-label={label}
+			className={cn(
+				"h-10 max-w-full rounded-md border border-border bg-surface px-3 text-sm text-text scheme-light [.dark_&]:scheme-dark",
+				className,
+			)}
 			value={value}
-			onValueChange={(next) => {
-				const option = options.find((item) => item.value === next);
+			onChange={(event) => {
+				const option = options[event.currentTarget.selectedIndex];
 				if (option) onChange(option.value);
 			}}
-			size="3"
 		>
-			<Select.Trigger id={id} aria-label={label} className={className} />
-			<Select.Content className="z-50">
-				{options.map((option) => (
-					<Select.Item key={option.value} value={option.value}>
-						{option.label}
-					</Select.Item>
-				))}
-			</Select.Content>
-		</Select.Root>
+			{options.map((option) => (
+				<option key={option.value} value={option.value}>
+					{option.label}
+				</option>
+			))}
+		</select>
 	);
 }

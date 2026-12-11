@@ -1,4 +1,3 @@
-import { DropdownMenu } from "@radix-ui/themes";
 import {
 	ChevronDown,
 	FolderSearch,
@@ -11,6 +10,7 @@ import PWAInstallPrompt from "../PWAInstallPrompt";
 import { useAuthStore } from "../../stores/auth-store";
 import { Brand } from "../ui/Brand";
 import Button from "../ui/Button";
+import { DropdownMenu } from "../ui/DropdownMenu";
 
 interface HeaderSectionProps {
 	onShowSettings: () => void;
@@ -39,7 +39,7 @@ export function HeaderSection({
 						<Settings />
 					</Button>
 					{user && (
-						<DropdownMenu.Root modal={false}>
+						<DropdownMenu.Root>
 							<DropdownMenu.Trigger>
 								<Button
 									type="button"
