@@ -26,6 +26,8 @@ export function Modal({
 		>
 			<Dialog.Content
 				maxWidth="36rem"
+				size="3"
+				className="min-w-0"
 				container={fullscreen ?? undefined}
 				aria-describedby={undefined}
 				onOpenAutoFocus={() => {
@@ -43,7 +45,10 @@ export function Modal({
 				}}
 			>
 				<Flex align="center" justify="between" gap="3" mb="4">
-					<Dialog.Title className="flex items-center gap-2" mb="0">
+					<Dialog.Title
+						className="flex min-w-0 items-center gap-2 [overflow-wrap:anywhere]"
+						mb="0"
+					>
 						{title}
 					</Dialog.Title>
 					<Dialog.Close>

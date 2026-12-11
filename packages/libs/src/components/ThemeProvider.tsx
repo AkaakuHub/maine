@@ -14,6 +14,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 				appearance={theme.resolvedTheme}
 				accentColor="red"
 				grayColor="slate"
+				panelBackground="solid"
 				radius="medium"
 				hasBackground={false}
 			>

@@ -65,7 +65,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
 			asChild={asChild}
 			type={asChild ? undefined : type}
 			size={sizes[size]}
-			className={className}
+			className={cn(variant === "ghost" && "m-0 box-border", className)}
 		/>
 	);
 });

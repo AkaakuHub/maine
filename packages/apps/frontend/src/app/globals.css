@@ -17,10 +17,20 @@
 	font-display: swap;
 }
 
+:root {
+	--app-surface: #ffffff;
+	--app-overlay: rgb(0 0 0 / 0.5);
+}
+
+.dark {
+	--app-surface: #1e293b;
+	--app-overlay: rgb(0 0 0 / 0.8);
+}
+
 @theme {
 	--font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
 	/* Semantic Color System - Light Mode (Default) */
-	--color-surface: #ffffff;
+	--color-surface: var(--app-surface);
 	--color-surface-variant: #f1f5f9;
 	--color-surface-secondary: #f8fafc;
 	--color-surface-elevated: #e2e8f0;
@@ -53,7 +63,7 @@
 	--color-success-hover: #a7f3d0;
 	--color-warning-hover: #fed7aa;
 
-	--color-overlay: rgba(0, 0, 0, 0.5);
+	--color-overlay: var(--app-overlay);
 	--color-surface-hover: #f1f5f9;
 	--color-surface-pressed: #e2e8f0;
 
@@ -89,7 +99,6 @@ body {
 
 .dark {
 	/* Semantic Color System - Dark Mode */
-	--color-surface: #1e293b;
 	--color-surface-variant: #0f172a;
 	--color-surface-secondary: #334155;
 	--color-surface-elevated: #475569;
@@ -120,7 +129,6 @@ body {
 	--color-success-hover: #047857;
 	--color-warning-hover: #92400e;
 
-	--color-overlay: rgba(0, 0, 0, 0.8);
 	--color-surface-hover: #334155;
 	--color-surface-pressed: #475569;
 }
@@ -227,6 +235,26 @@ html {
 
 @utility app-center {
 	@apply grid min-h-dvh place-items-center bg-surface-variant px-4 py-8;
+}
+
+.radix-themes {
+	--color-surface: var(--app-surface);
+	--color-background: var(--color-surface-variant);
+	--color-panel-solid: var(--app-surface);
+	--color-panel-translucent: var(--app-surface);
+	--color-overlay: var(--app-overlay);
+	--gray-3: var(--color-surface-variant);
+	--gray-4: var(--color-surface-hover);
+	--gray-5: var(--color-surface-pressed);
+	--gray-12: var(--color-text);
+	--gray-a3: color-mix(in srgb, var(--color-text-secondary) 9%, transparent);
+	--gray-a4: color-mix(in srgb, var(--color-text-secondary) 13%, transparent);
+	--gray-a5: color-mix(in srgb, var(--color-text-secondary) 18%, transparent);
+	--gray-a6: color-mix(in srgb, var(--color-text-secondary) 24%, transparent);
+	--gray-a7: var(--color-border);
+	--gray-a8: var(--color-text-muted);
+	--gray-a11: var(--color-text-secondary);
+	--gray-a12: var(--color-text);
 }
 
 .radix-themes[data-accent-color="red"] {

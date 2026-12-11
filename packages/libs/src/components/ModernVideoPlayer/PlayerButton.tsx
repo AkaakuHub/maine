@@ -11,7 +11,10 @@ export function PlayerButton({
 			type="button"
 			variant="ghost"
 			color="gray"
-			className={cn("m-0 h-auto min-w-0 bg-transparent p-0", className)}
+			className={cn(
+				"m-0 box-border h-auto min-w-0 max-w-full bg-transparent p-0",
+				className,
+			)}
 			{...props}
 		/>
 	);
