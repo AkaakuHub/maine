@@ -1,7 +1,9 @@
 import { useEffect, useEffectEvent } from "react";
-import { AuthAPI } from "../../../api/auth";
-import { createApiUrl } from "../../../utils/api";
 import type { HTMLVideoElementWithFullscreen } from "../types";
+import {
+	captureDecodedArtwork,
+	loadThumbnailArtwork,
+} from "./mediaSessionArtwork";
 
 interface UseMediaSessionProps {
 	title?: string;
@@ -16,10 +18,6 @@ interface UseMediaSessionProps {
 	skipForward: () => void;
 	isPlaying: boolean;
 }
-
-const defaultArtwork = [
-	{ src: "/favicon.ico", sizes: "96x96", type: "image/x-icon" },
-];
 
 export function useMediaSession({
 	title,
@@ -85,42 +83,27 @@ export function useMediaSession({
 				artist: "Maine",
 				album: "ビデオ動画",
 			};
-			session.metadata = new MediaMetadata({
-				...metadata,
-				artwork: defaultArtwork,
-			});
+			const setArtwork = (artwork: MediaImage) => {
+				if (!signal.aborted) {
+					session.metadata = new MediaMetadata({
+						...metadata,
+						artwork: [artwork],
+					});
+				}
+			};
+			session.metadata = new MediaMetadata(metadata);
+			const captureFrame = () => {
+				const video = videoRef.current;
+				if (video && !signal.aborted)
+					captureDecodedArtwork(video, signal, setArtwork);
+			};
 			if (thumbnailPath) {
-				void (async () => {
-					try {
-						const response = await fetch(
-							createApiUrl(`/thumbnails/${thumbnailPath}`),
-							{
-								headers: AuthAPI.getAuthHeaders(),
-								credentials: "include",
-								signal,
-							},
-						);
-						if (!response.ok) return;
-						const thumbnail = await response.blob();
-						const artwork = await new Promise<string>((resolve, reject) => {
-							const reader = new FileReader();
-							reader.onload = () => {
-								if (typeof reader.result === "string") resolve(reader.result);
-								else reject(new Error("Media artwork data URL is unavailable"));
-							};
-							reader.onerror = () => reject(reader.error);
-							reader.readAsDataURL(thumbnail);
-						});
-						if (signal.aborted) return;
-						session.metadata = new MediaMetadata({
-							...metadata,
-							artwork: [{ src: artwork, type: thumbnail.type }],
-						});
-					} catch (error) {
-						if (!signal.aborted)
-							console.warn("Media artwork could not be loaded:", error);
-					}
-				})();
+				void loadThumbnailArtwork(thumbnailPath, signal).then((artwork) => {
+					if (artwork) setArtwork(artwork);
+					else captureFrame();
+				}, captureFrame);
+			} else {
+				captureFrame();
 			}
 		}
 
@@ -129,7 +112,7 @@ export function useMediaSession({
 			if (session) session.metadata = null;
 			document.title = previousTitle;
 		};
-	}, [src, thumbnailPath, title]);
+	}, [src, thumbnailPath, title, videoRef]);
 
 	useEffect(() => {
 		if (navigator.mediaSession) {
