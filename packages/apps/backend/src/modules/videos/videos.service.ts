@@ -120,7 +120,7 @@ export class VideosService {
 				{ total: bigint }[]
 			>`SELECT COUNT(*) AS total ${criteria}`,
 			this.prisma.$queryRaw<VideoListRow[]>`
-				SELECT v.*, coalesce(p.watchProgress, 0) AS watchProgress, p.watchTime, p.lastWatched
+				SELECT v.*, CAST(coalesce(p.watchProgress, 0) AS REAL) AS watchProgress, p.watchTime, p.lastWatched
 				${criteria} ORDER BY ${ordering}, v.id ASC LIMIT ${limit} OFFSET ${(page - 1) * limit}
 			`,
 		]);
